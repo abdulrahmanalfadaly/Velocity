@@ -1,17 +1,23 @@
 {
-  "version": "0.0.1",
-  "configurations": [
-    {
-      "name": "velocity-v2",
-      "runtimeExecutable": "C:\\xampp\\php\\php.exe",
-      "runtimeArgs": ["artisan", "serve", "--port=8200", "--no-reload"],
-      "port": 8200
-    },
-    {
-      "name": "vite",
-      "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev"],
-      "port": 5173
-    }
-  ]
+    "version": "0.0.1",
+    "configurations": [
+        {
+            "name": "velocity-v2",
+            "runtimeExecutable": "C:\\xampp\\php\\php.exe",
+            "runtimeArgs": ["artisan", "serve", "--port=8200", "--no-reload"],
+            "port": 8200
+        },
+        {
+            "name": "velocity-v2-check",
+            "runtimeExecutable": "C:\\xampp\\php\\php.exe",
+            "runtimeArgs": ["artisan", "serve", "--env=check", "--port=8201", "--no-reload"],
+            "port": 8201
+        },
+        {
+            "name": "vite",
+            "runtimeExecutable": "npm",
+            "runtimeArgs": ["run", "dev"],
+            "port": 5173
+        }
+    ]
 }

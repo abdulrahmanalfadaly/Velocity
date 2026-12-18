@@ -29,16 +29,16 @@ XAMPP, all on the user's Windows PC. Tests use SQLite in memory.
 
 | Thing | Where |
 |---|---|
-| The code (git, branch `main`) | `C:\Projects\Velocity-v2`, remote `github.com/abdulrahmanalfadaly/velocity-v2` |
+| The code (git, branch `main`) | `C:\xampp\htdocs\1Projects\Personal\Velocity` (since 18 Dec 2026; it was `C:\Projects\Velocity-v2`), remote `github.com/abdulrahmanalfadaly/Velocity`. Keep `#` out of the path: Vite and Tailwind can't build in a folder whose path has a `#` |
 | The user's real database | MySQL `velocity_v2`. **Never reset, re-seed or fill with test data.** Additive `php artisan migrate --force` is fine |
 | The test copy for browser checks | MySQL `velocity_v2_check`, `.env.check` (port 8201, kept out of git via `.git/info/exclude`). Re-seed freely: `php artisan migrate:fresh --seed --seeder="Database\Seeders\DemoSeeder" --force --env=check` |
 | Demo login for the test copy | The `EMAIL` / `PASSWORD` constants in `database/seeders/DemoSeeder.php`. Never repeat them in chat |
-| Browser-pane launch configs | `C:\Users\abdul\OneDrive\Desktop\Velocity\.claude\launch.json`: `velocity-v2-check` (8201), `velocity-v2` (8200), `vite` (5173), `mockups` (8100) |
-| Approved mockups | `C:\Users\abdul\OneDrive\Desktop\Velocity\design\mockups` (open `index.html`) |
-| The FYP report and plain-PHP FYP app | `C:\Users\abdul\OneDrive\Desktop\FYP\Final report.docx`; the Desktop `Velocity` folder |
-| The old Codex/GPT version (Next.js) | `C:\Projects\Velocity`. Scope reference only; don't copy its UI or code |
+| Browser-pane launch configs | This repo's `.claude/launch.json`: `velocity-v2` (8200, real DB), `velocity-v2-check` (8201, test copy), `vite` (5173) |
+| Approved mockups | `C:\xampp\htdocs\1Projects\Personal\Velocity #\design\mockups` (open `index.html`) |
+| The FYP report and plain-PHP FYP app | `C:\Users\abdul\OneDrive\Desktop\FYP\Final report.docx`; the plain-PHP app is `C:\xampp\htdocs\1Projects\Personal\Velocity #` |
+| The old Codex/GPT version (Next.js) | Deleted on 17 Dec 2026 (it is in the Recycle Bin). Scope reference only; don't copy its UI or code |
 | The user guide (every option, with scenarios) | Claude Doc "Velocity: a beginner's guide": https://claude.ai/artifact/VSEQsQ855EKWgQN2YKUJbi (on the user's account) |
-| One-click start | `scripts/Velocity.bat` (a copy on the Desktop) |
+| One-click start | `scripts/Velocity.bat`, from anywhere (a copy, `#Start.bat`, sits in the `Velocity #` folder). Apache must stay off this folder: the root `.htaccess` denies it |
 
 ## 3. Where things stand (16 Dec 2026)
 

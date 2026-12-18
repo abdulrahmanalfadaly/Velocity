@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Habit;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
@@ -58,8 +59,10 @@ class HabitsPhase12Test extends TestCase
             ->where('habits', fn ($rows) => collect($rows)->pluck('status', 'name')->all() === ['Exam revision' => 'finished', 'Gym' => 'notStarted', 'Read' => 'active'])
             ->where('habit.startsOn', '2026-11-16')
             ->where('habit.history', fn ($days) => collect($days)->firstWhere('date', '2026-11-11')['state'] === 'before'));
-        $this->assertFalse($over->fresh()->isDue(now()->toImmutable()));
-        $this->assertTrue($now->fresh()->isDue(now()->toImmutable()));
+        // On the test's own day (11 Nov), not the real date: "Read" ends on 30 Nov.
+        $today = CarbonImmutable::parse('2026-11-11', 'Asia/Kuala_Lumpur');
+        $this->assertFalse($over->fresh()->isDue($today));
+        $this->assertTrue($now->fresh()->isDue($today));
 
         $this->post(route('habits.store'), ['name' => 'Bad', 'kind' => 'do', 'schedule' => 'daily', 'target' => 1, 'starts_on' => '2026-11-20', 'ends_on' => '2026-11-10'])
             ->assertSessionHasErrors('ends_on');

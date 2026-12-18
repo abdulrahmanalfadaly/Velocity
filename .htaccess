@@ -1,0 +1,3 @@
+# This project sits inside XAMPP's htdocs. Apache must never serve it: .env, storage and vendor
+# live here. The app runs with `php artisan serve` (scripts/velocity.ps1), not through Apache.
+Require all denied
