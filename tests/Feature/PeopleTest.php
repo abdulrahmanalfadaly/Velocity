@@ -90,7 +90,8 @@ class PeopleTest extends TestCase
         $this->assertSame([], $due());
         config(['velocity.fixed_now' => '2026-11-13 09:30']);
         $this->assertSame(['Sara Ahmad’s birthday'], array_column($due(), 'title'));
-        $this->assertSame([], $due());               // shown once
+        $this->postJson(route('reminders.seen'), ['dates' => array_column($due(), 'id')])->assertOk();
+        $this->assertSame([], $due());               // closed: once
         config(['velocity.fixed_now' => '2027-11-13 09:30']);
         $this->assertCount(1, $due());               // and again next year
     }

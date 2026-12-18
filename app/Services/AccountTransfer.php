@@ -341,22 +341,33 @@ class AccountTransfer
         $user->forceFill($values)->save();
     }
 
-    /** Addresses inside a note's text (pictures, links to tasks, notes, projects…) pointed at the new ids. */
+    /**
+     * Addresses inside a note's text (pictures, links to tasks, notes, projects…) pointed at the new ids. Notes are
+     * kept as editor JSON ("src":"/notes/files/12", maybe written "\/notes\/files\/12"); older ones as HTML (src="/…").
+     */
     public static function relink(string $html, array $map): string
     {
         $swap = fn (string $table, string $id) => (string) ($map[$table][(int) $id] ?? $id);
-
-        return preg_replace_callback('~\b(src|href)="(/[^"]*)"~', function ($m) use ($swap) {
+        $fix = function (string $url) use ($swap): string {
             $url = preg_replace_callback('~^/(notes/files|files|project-files|projects)/(\d+)~', fn ($x) => '/'.$x[1].'/'.$swap(
                 ['notes/files' => 'note_files', 'files' => 'task_files', 'project-files' => 'project_files', 'projects' => 'projects'][$x[1]],
                 $x[2],
-            ), $m[2]);
-            $url = preg_replace_callback('~([?&]|&amp;)(task|note|person|habit)=(\d+)~', fn ($x) => $x[1].$x[2].'='.$swap(
+            ), $url);
+
+            return preg_replace_callback('~([?&]|&amp;)(task|note|person|habit)=(\d+)~', fn ($x) => $x[1].$x[2].'='.$swap(
                 ['task' => 'tasks', 'note' => 'notes', 'person' => 'people', 'habit' => 'habits'][$x[2]],
                 $x[3],
             ), $url);
+        };
 
-            return "{$m[1]}=\"{$url}\"";
+        return preg_replace_callback('~\b(src|href)="(/[^"]*)"|"(src|href)"(\s*:\s*)"((?:\\\\)?/[^"]*)"~', function ($m) use ($fix) {
+            if (($m[3] ?? '') === '') {
+                return "{$m[1]}=\"".$fix($m[2]).'"';
+            }
+            $escaped = str_starts_with($m[5], '\\/');
+            $url = $fix(str_replace('\\/', '/', $m[5]));
+
+            return "\"{$m[3]}\"{$m[4]}\"".($escaped ? str_replace('/', '\\/', $url) : $url).'"';
         }, $html) ?? $html;
     }
 

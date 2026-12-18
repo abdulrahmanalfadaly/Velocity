@@ -1,4 +1,4 @@
-import type { Clock } from '@/lib/velocity';
+import { type Clock, dueInfo } from '@/lib/velocity';
 import type { FollowUpTask } from '@/types/velocity';
 import { Link, router } from '@inertiajs/react';
 import { type FormEvent, type ReactNode, useState } from 'react';
@@ -312,9 +312,10 @@ function NewFollowUp({ clock, people, after }: { clock: Clock; people: string[];
 export type FollowUpCard = { due: FollowUpTask[]; waiting: FollowUpTask[]; soon: FollowUpTask[]; later: number; people: string[]; after: number };
 
 /** The line under a follow-up's title: "2 days late · waiting for Dr. Lim, 9 days · followed up 2×". */
-function sub(t: FollowUpTask, today: string, withDay: boolean) {
+function sub(t: FollowUpTask, today: string, withDay: boolean, clock: Clock) {
     const parts: ReactNode[] = [];
-    if (withDay && t.late != null) {
+    // A day still to come isn't shown here: it's in "Today and late" for its deadline.
+    if (withDay && t.late != null && t.late >= 0) {
         parts.push(
             t.late > 0 ? (
                 <span key="l" className="fu-late">
@@ -322,6 +323,19 @@ function sub(t: FollowUpTask, today: string, withDay: boolean) {
                 </span>
             ) : (
                 dayLabel(t.followUpOn!, today)
+            ),
+        );
+    }
+    // Waiting tasks aren't ranked, so their deadline shows here once it is close.
+    if (t.status === 'waiting' && t.dueAt && clock.dayDiff(t.dueAt) <= 2) {
+        const due = dueInfo(t, clock);
+        parts.push(
+            due.late ? (
+                <span key="d" className="fu-late">
+                    {due.text}
+                </span>
+            ) : (
+                `due ${due.text.replace(/^(Today|Tomorrow)/, (m) => m.toLowerCase())}`
             ),
         );
     }
@@ -335,12 +349,14 @@ function sub(t: FollowUpTask, today: string, withDay: boolean) {
 function Row({
     t,
     today,
+    clock,
     children,
     side,
     withDay = true,
 }: {
     t: FollowUpTask;
     today: string;
+    clock: Clock;
     children?: ReactNode;
     side?: ReactNode;
     withDay?: boolean;
@@ -354,7 +370,7 @@ function Row({
                 <Link className="fu-title" href={`/tasks?task=${t.id}`}>
                     {t.title}
                 </Link>
-                <div className="fu-sub">{sub(t, today, withDay)}</div>
+                <div className="fu-sub">{sub(t, today, withDay, clock)}</div>
                 {children && <div className="fu-acts">{children}</div>}
             </div>
             {side}
@@ -383,7 +399,7 @@ export function FollowUpsCard({ data, clock }: { data: FollowUpCard; clock: Cloc
                 <div className="fu-group">
                     <h3 className="fu-group-title">Today and late</h3>
                     {data.due.map((t) => (
-                        <Row key={t.id} t={t} today={today}>
+                        <Row key={t.id} t={t} today={today} clock={clock}>
                             <FollowedUp task={t} clock={clock} />
                             <MoveDay task={t} clock={clock} />
                         </Row>
@@ -394,7 +410,7 @@ export function FollowUpsCard({ data, clock }: { data: FollowUpCard; clock: Cloc
                 <div className="fu-group">
                     <h3 className="fu-group-title">Waiting, no day set</h3>
                     {data.waiting.map((t) => (
-                        <Row key={t.id} t={t} today={today}>
+                        <Row key={t.id} t={t} today={today} clock={clock}>
                             <MoveDay task={t} clock={clock} label="Set a day" />
                         </Row>
                     ))}
@@ -408,6 +424,7 @@ export function FollowUpsCard({ data, clock }: { data: FollowUpCard; clock: Cloc
                             key={t.id}
                             t={t}
                             today={today}
+                            clock={clock}
                             withDay={false}
                             side={<span className="fu-when">{dayLabel(t.followUpOn!, today)}</span>}
                         />

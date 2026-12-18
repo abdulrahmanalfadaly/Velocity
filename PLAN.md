@@ -820,6 +820,28 @@ other view stays, moved onto its page as tabs and chips, or into Settings.
 - [ ] The other sections' side menus (Notes, Habits, People, Review), when
       the user gives their changes
 
+## Fixes from the 17 Dec 2026 scan
+
+- [x] A task change that left nothing else to save (only a reminder, from the API) crashed
+- [x] Undo after pausing or resuming a habit did nothing (a test now checks every Undo is wired)
+- [x] Reminder cards stay until closed or acted on (`POST reminders/seen`); the 30-second check
+      only reads, so another page, a reload or a second window no longer loses one
+- [x] The Planner's "Hours a day" counts work finished today; a task's subtasks made into tasks
+      take their hours off it, so nothing is booked twice
+- [x] "Hours left?" after focus keeps the first guess (`tasks.est_guess`): a repeat starts from it
+- [x] A plain timer left running while Velocity was closed or the laptop slept stops at its planned
+      end, or when Velocity was last open if later (`focus_sessions.seen_at`, 30 min)
+- [x] Import re-points pictures and links inside notes kept as editor JSON
+- [x] "Same as this device" theme keeps following Windows after a page change
+- [x] Add a task: "2H pencils", "400m", "SAT", "Sun Li", "waiting room", "1/2 of" stay words;
+      "dec 20", "by / due / on fri", "next fri," are read; today's weekday at a time gone by is
+      next week's; "#name" skips archived projects and matches any alphabet
+- [x] The automatic follow-up day never lands after the deadline; a waiting task due today or
+      overdue shows in Follow-ups' "Today and late" with its deadline
+- [x] Notifications that a browser can't make (Android) no longer break the timer or reminders
+- Left as designed: an archived project's open tasks stay ranked ("its open tasks stay in your
+  list"); Next actions lists only projects in use. Leaving Waiting keeps the follow-up day.
+
 ## Run it
 
 **One click:** `scripts/Velocity.bat` (a copy sits on the Desktop) shows a "Starting Velocity" box

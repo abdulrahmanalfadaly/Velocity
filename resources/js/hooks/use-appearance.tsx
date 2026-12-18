@@ -38,8 +38,7 @@ export function useAppearance() {
     useEffect(() => {
         const savedAppearance = localStorage.getItem('appearance') as Appearance | null;
         updateAppearance(savedAppearance || 'system');
-
-        return () => mediaQuery.removeEventListener('change', handleSystemThemeChange);
+        // The listener for Windows' own light / dark is set once for the whole app (initializeTheme), so it stays when a page closes.
     }, []);
 
     return { appearance, updateAppearance };

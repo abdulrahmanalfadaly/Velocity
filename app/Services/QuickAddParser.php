@@ -38,15 +38,20 @@ class QuickAddParser
         $time = $s['time'];
 
         // "every monday" with no other date: the first one is the coming Monday.
+        $weekday = $s['weekday'];
         if ($s['repeatDay'] !== null && $day === null) {
             $day = $this->nextWeekday($nowLocal, $s['repeatDay']);
+            $weekday = true;
         }
         $due = null;
         if ($day || $time) {
             $due = ($day ?? $nowLocal->startOfDay())->setTimeFromTimeString($time ?? '23:59');
-            // Only a time ("call mum 9am") that has already passed today means tomorrow.
+            // Only a time ("call mum 9am") that has already passed today means tomorrow;
+            // today's weekday at a time gone by ("meeting fri 9am" on Friday afternoon) means next week.
             if ($day === null && $due->lessThanOrEqualTo($nowLocal)) {
                 $due = $due->addDay();
+            } elseif ($weekday && $due->lessThanOrEqualTo($nowLocal)) {
+                $due = $due->addWeek();
             }
         }
 
@@ -85,6 +90,8 @@ class QuickAddParser
             if ($start !== null && $day->setTimeFromTimeString($start)->lessThanOrEqualTo($nowLocal)) {
                 $day = $day->addDay();
             }
+        } elseif (($s['weekday'] || $s['day'] === null) && $start !== null && $day->setTimeFromTimeString($start)->lessThanOrEqualTo($nowLocal)) {
+            $day = $day->addWeek(); // "Quiz fri 9am" on Friday afternoon: next Friday's
         }
         if ($start !== null && $end === null) {
             $end = $day->setTimeFromTimeString($start)->addMinutes((int) round(($s['hours'] ?? 1) * 60))->format('H:i');
@@ -136,6 +143,7 @@ class QuickAddParser
         $energy = null;
         $waiting = null;
         $followUp = null;
+        $weekday = false; // the day came from a weekday's name
         $picked = [];
 
         for ($i = 0; $i < count($words); $i++) {
@@ -156,6 +164,9 @@ class QuickAddParser
             }
             // Follow-ups: "follow up fri", "f/u tomorrow" (a day to check on it); "waiting Dr Lim", "waiting for HR", "wait for Aisha".
             $fuAt = $lw === 'follow' && $w1 === 'up' ? $i + 2 : (in_array($lw, ['f/u', 'followup', 'follow-up'], true) ? $i + 1 : null);
+            if ($fuAt !== null && mb_strtolower($words[$fuAt] ?? '') === 'on') {
+                $fuAt++; // "follow up on fri"
+            }
             if (! $event && $fuAt !== null && ($fu = $this->dateAt($words, $fuAt, $nowLocal, $plain)) !== null) {
                 $followUp = $fu[0];
                 $used = $fuAt - $i + $fu[1];
@@ -212,11 +223,13 @@ class QuickAddParser
                 $hours = round((int) $m[1] + ((int) $m[2]) / 60, 2); // "1h30m"
                 $picked[] = ['kind' => 'hours', 'text' => $w];
                 $hoursAt = null;
-            } elseif (preg_match('/^(\d+(?:\.\d+)?)\s*(h|hr|hrs|hour|hours)$/', $lw, $m) && (float) $m[1] >= 0.05 && (float) $m[1] <= 500) {
+            } elseif (preg_match('/^(\d+(?:\.\d+)?)\s*(h|hr|hrs|hour|hours)$/', $lw, $m) && (float) $m[1] >= 0.05 && (float) $m[1] <= 500
+                && ! preg_match('/^\d+H$/', rtrim($w, ',.'))) { // "2H pencils": a capital H is a pencil, not hours
                 $hours = (float) $m[1];
                 $picked[] = ['kind' => 'hours', 'text' => $w];
                 $hoursAt = $i;
-            } elseif (preg_match('/^(\d+)\s*(m|min|mins|minutes)$/', $lw, $m) && (int) $m[1] >= 3 && (int) $m[1] <= 30000) {
+            } elseif (preg_match('/^(\d+)\s*(m|min|mins|minutes)$/', $lw, $m) && (int) $m[1] >= 3 && (int) $m[1] <= 30000
+                && ($m[2] !== 'm' || (int) $m[1] < 100)) { // "Run 400m" is metres: a bare "m" is minutes only under 100
                 if ($hoursAt === $i - 1 && (int) $m[1] < 60) {
                     // "1h 30m": one length, not two.
                     $hours = round($hours + ((int) $m[1]) / 60, 2);
@@ -247,16 +260,29 @@ class QuickAddParser
             } elseif (in_array($lw, ['tomorrow', 'tmr', 'tmrw', 'tomoro'], true)) {
                 $day = $nowLocal->startOfDay()->addDay();
                 $picked[] = ['kind' => 'due', 'text' => $w];
-            } elseif ($lw === 'next' && isset(self::DAYS[$next])) {
-                $day = $this->nextWeekday($nowLocal, self::DAYS[$next])->addWeek();
+            } elseif (! $event && in_array($lw, ['by', 'due', 'on'], true) && $day === null && ($by = $this->dateAt($words, $i + 1, $nowLocal, $plain)) !== null) {
+                // "by fri", "due 20 dec", "on tomorrow": the little word goes with the date.
+                $day = $by[0];
+                $weekday = $this->weekday($words, $i + 1) !== null;
+                $picked[] = ['kind' => 'due', 'text' => implode(' ', array_slice($words, $i, $by[1] + 1))];
+                $i += $by[1];
+            } elseif ($lw === 'next' && ($wd = $this->weekday($words, $i + 1)) !== null) {
+                $day = $this->nextWeekday($nowLocal, $wd)->addWeek();
                 $picked[] = ['kind' => 'due', 'text' => $w.' '.$words[++$i]];
-            } elseif (isset(self::DAYS[$lw])) {
-                $day = $this->nextWeekday($nowLocal, self::DAYS[$lw]);
+            } elseif (($wd = $this->weekday($words, $i)) !== null) {
+                $day = $this->nextWeekday($nowLocal, $wd);
+                $weekday = true;
                 $picked[] = ['kind' => 'due', 'text' => $w];
-            } elseif (preg_match('/^(\d{1,2})$/', $lw, $m) && ($month = $this->month($next)) !== null && $this->realDate((int) $m[1], $month)) {
+            } elseif (preg_match('/^(\d{1,2})$/', $lw, $m) && ($month = $this->month($w1)) !== null && $this->realDate((int) $m[1], $month)) {
                 $day = $this->dateInYear($nowLocal, (int) $m[1], $month);
                 $picked[] = ['kind' => 'due', 'text' => $w.' '.$words[++$i]];
-            } elseif (preg_match('/^(\d{1,2})\/(\d{1,2})$/', $lw, $m) && $this->realDate((int) $m[1], (int) $m[2])) {
+            } elseif (($month = $this->month($lw)) !== null && preg_match('/^(\d{1,2})(st|nd|rd|th)?$/', $w1, $m) && $this->realDate((int) $m[1], $month)
+                && ! in_array($w2, ['h', 'hr', 'hrs', 'hour', 'hours', 'min', 'mins', 'minute', 'minutes'], true)) {
+                // "dec 20", "march 3rd"
+                $day = $this->dateInYear($nowLocal, (int) $m[1], $month);
+                $picked[] = ['kind' => 'due', 'text' => $w.' '.$words[++$i]];
+            } elseif (preg_match('/^(\d{1,2})\/(\d{1,2})$/', $lw, $m) && $this->realDate((int) $m[1], (int) $m[2]) && ! in_array($w1, ['of', 'a', 'an'], true)) {
+                // "20/12"; "1/2 of the worksheet" is a half
                 $day = $this->dateInYear($nowLocal, (int) $m[1], (int) $m[2]);
                 $picked[] = ['kind' => 'due', 'text' => $w];
             } elseif (! $event && preg_match('/^!{1,3}$/', $w)) {
@@ -302,8 +328,8 @@ class QuickAddParser
             } elseif (str_starts_with($lw, '#') && mb_strlen($lw) > 1) {
                 $needle = mb_substr($lw, 1);
                 foreach ($projects as $id => $name) {
-                    $slug = mb_strtolower(preg_replace('/[^a-z0-9]+/i', '', $name));
-                    $initials = mb_strtolower(preg_replace('/[^A-Z]/', '', $name));
+                    $slug = mb_strtolower(preg_replace('/[^\p{L}\p{N}]+/u', '', $name));
+                    $initials = mb_strtolower(preg_replace('/[^\p{Lu}]/u', '', $name));
                     if (str_starts_with($slug, $needle) || $initials === $needle) {
                         $projectId = (int) $id;
                         $picked[] = ['kind' => 'project', 'text' => $w];
@@ -322,7 +348,7 @@ class QuickAddParser
         return ['title' => trim(implode(' ', $keep)), 'day' => $day, 'time' => $time, 'end' => $end, 'hours' => $hours, 'projectId' => $projectId,
             'areaId' => $areaId, 'repeat' => $repeat && $until ? $repeat + ['until' => $until->toDateString()] : $repeat, 'repeatDay' => $repeatDay,
             'start' => $start, 'remind' => $remind, 'importance' => $importance, 'energy' => $energy,
-            'waiting' => $waiting, 'followUp' => $followUp, 'picked' => $picked];
+            'waiting' => $waiting, 'followUp' => $followUp, 'weekday' => $weekday, 'picked' => $picked];
     }
 
     /**
@@ -359,7 +385,8 @@ class QuickAddParser
             return ['who' => $best['who'], 'n' => $j - $start + $best['words']];
         }
         $isDay = fn (int $k) => $this->dateAt($words, $k, $now) !== null || preg_match('/^[#!~]/u', $words[$k] ?? '') === 1;
-        if ($isDay($j)) {
+        // With no "for" / "on", only a name ("waiting Dr Lim"), so "waiting room" stays words.
+        if ($isDay($j) || ($j === $start && ! preg_match('/^\p{Lu}/u', $words[$j]))) {
             return null;
         }
         $take = [rtrim($words[$j], ',.:;')];
@@ -431,8 +458,8 @@ class QuickAddParser
         if (in_array($a, ['tomorrow', 'tmr', 'tmrw', 'tomoro'], true)) {
             return [$now->startOfDay()->addDay(), 1];
         }
-        if ($a === 'next' && isset(self::DAYS[$b])) {
-            return [$this->nextWeekday($now, self::DAYS[$b])->addWeek(), 2];
+        if ($a === 'next' && ($wd = $this->weekday($words, $j + 1)) !== null) {
+            return [$this->nextWeekday($now, $wd)->addWeek(), 2];
         }
         if (preg_match('/^(\d{1,2})$/', $a, $m) && ($month = $this->month($b)) !== null && $this->realDate((int) $m[1], $month)) {
             return [$this->dateInYear($now, (int) $m[1], $month), 2];
@@ -440,14 +467,37 @@ class QuickAddParser
         if (($month = $this->month($a)) !== null && preg_match('/^(\d{1,2})$/', $b, $m) && $this->realDate((int) $m[1], $month)) {
             return [$this->dateInYear($now, (int) $m[1], $month), 2];
         }
-        if (preg_match('/^(\d{1,2})\/(\d{1,2})$/', $a, $m) && $this->realDate((int) $m[1], (int) $m[2])) {
+        if (preg_match('/^(\d{1,2})\/(\d{1,2})$/', $a, $m) && $this->realDate((int) $m[1], (int) $m[2]) && ! in_array($b, ['of', 'a', 'an'], true)) {
             return [$this->dateInYear($now, (int) $m[1], (int) $m[2]), 1];
         }
-        if (isset(self::DAYS[$a])) {
-            return [$this->nextWeekday($now, self::DAYS[$a]), 1];
+        if (($wd = $this->weekday($words, $j)) !== null) {
+            return [$this->nextWeekday($now, $wd), 1];
         }
 
         return null;
+    }
+
+    /**
+     * The weekday a word names (1 = Monday), or null. A short form in capitals ("SAT practice") is something else,
+     * and so is a capitalised short form before another capitalised word ("Meet Sun Li"). Full names always count.
+     */
+    private function weekday(array $words, int $i): ?int
+    {
+        $w = rtrim($words[$i] ?? '', ',.');
+        $day = self::DAYS[mb_strtolower($w)] ?? null;
+        if ($day === null || mb_strlen($w) >= 6) {
+            return $day;
+        }
+        if (mb_strtoupper($w) === $w) {
+            return null;
+        }
+        $next = rtrim($words[$i + 1] ?? '', ',.');
+        if (preg_match('/^\p{Lu}/u', $w) && preg_match('/^\p{Lu}/u', $next)
+            && ! isset(self::DAYS[mb_strtolower($next)]) && $this->month(mb_strtolower($next)) === null) {
+            return null;
+        }
+
+        return $day;
     }
 
     /** A month name or the start of one ("dec", "decem", "december"), not just any word that starts like one ("decks"). */

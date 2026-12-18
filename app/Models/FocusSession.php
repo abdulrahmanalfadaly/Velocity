@@ -21,7 +21,7 @@ class FocusSession extends Model
 
     protected $fillable = [
         'task_id', 'project_id', 'goal_id', 'habit_id', 'note_id', 'mode', 'round', 'intention', 'note', 'planned_minutes', 'started_at', 'paused_at', 'paused_seconds', 'ended_at', 'seconds',
-        'break_minutes', 'break_started_at', 'was_status',
+        'break_minutes', 'break_started_at', 'was_status', 'seen_at',
     ];
 
     protected function casts(): array
@@ -36,6 +36,7 @@ class FocusSession extends Model
             'paused_at' => 'immutable_datetime',
             'ended_at' => 'immutable_datetime',
             'break_started_at' => 'immutable_datetime',
+            'seen_at' => 'immutable_datetime',
         ];
     }
 

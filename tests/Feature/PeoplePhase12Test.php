@@ -45,6 +45,12 @@ class PeoplePhase12Test extends TestCase
         return array_column($this->getJson(route('reminders.due'))->assertOk()->json('dates'), 'title');
     }
 
+    /** The date cards shown now, closed. */
+    private function closeDates(): void
+    {
+        $this->postJson(route('reminders.seen'), ['dates' => array_column($this->getJson(route('reminders.due'))->json('dates'), 'id')])->assertOk();
+    }
+
     public function test_a_date_has_several_reminders_at_their_times_and_can_be_snoozed(): void
     {
         $sara = $this->sara();
@@ -58,14 +64,16 @@ class PeoplePhase12Test extends TestCase
         $this->assertSame([], $this->dueDates());
         $this->at('2026-11-13 08:00');
         $this->assertSame(['Sara Lim’s birthday'], $this->dueDates());
-        $this->assertSame([], $this->dueDates()); // once
+        $this->assertSame(['Sara Lim’s birthday'], $this->dueDates()); // until its card is closed
 
-        // Snoozed for an hour: it comes back after it.
+        // Snoozed for an hour from its card: it comes back after it, and once closed it's done.
         $this->post(route('person-dates.snooze', $date), ['for' => '1h']);
         $this->at('2026-11-13 08:30');
         $this->assertSame([], $this->dueDates());
         $this->at('2026-11-13 09:01');
         $this->assertSame(['Sara Lim’s birthday'], $this->dueDates());
+        $this->closeDates();
+        $this->assertSame([], $this->dueDates());
 
         $this->at('2026-11-20 09:00');
         $this->assertSame(['Sara Lim’s birthday'], $this->dueDates());

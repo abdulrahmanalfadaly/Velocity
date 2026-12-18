@@ -8,6 +8,8 @@ use App\Models\TaskStep;
 use App\Models\TaskTemplate;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
 /** Every action that changes something can be undone from its message. */
@@ -189,5 +191,27 @@ class UndoTest extends TestCase
         $this->undo();
         $profile = $this->user->fresh()->weights();
         $this->assertSame([50, 10.0], [$profile->weights()->toPercentages()['I'], (float) $profile->horizon_days]);
+    }
+
+    public function test_every_undo_the_server_offers_is_one_the_screens_know(): void
+    {
+        // The screens' map: action => [method, route].
+        preg_match_all("~^\\s+'?([a-z-]+)'?: \\{ method: '(?:post|patch|put|delete)', route: '([a-z.-]+)' \\}~m", File::get(resource_path('js/components/velocity/toast.tsx')), $m, PREG_SET_ORDER);
+        $known = [];
+        foreach ($m as [, $action, $route]) {
+            $known[$action] = $route;
+            $this->assertTrue(Route::has($route), "Undo “{$action}” goes to {$route}, which doesn't exist");
+        }
+        $this->assertGreaterThan(50, count($known));
+
+        $offered = [];
+        foreach (File::allFiles(app_path()) as $file) {
+            preg_match_all("~(?:->undo\\(|'undo', \\['action' => )'([a-z-]+)'~", $file->getContents(), $u);
+            foreach ($u[1] as $action) {
+                $offered[$action] = $file->getRelativePathname();
+            }
+        }
+        // An Undo the screens don't know does nothing when pressed.
+        $this->assertSame([], array_diff_key($offered, $known));
     }
 }

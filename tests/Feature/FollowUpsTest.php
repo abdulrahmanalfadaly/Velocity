@@ -175,6 +175,24 @@ class FollowUpsTest extends TestCase
         $this->assertSame(['Follow up with the club', null], [Task::latest('id')->first()->title, Task::latest('id')->first()->follow_up_on]);
     }
 
+    public function test_the_follow_up_day_comes_before_the_deadline_and_a_waiting_deadline_shows(): void
+    {
+        // Three days on (the setting) would be after it's due on Friday: the day before, Thursday.
+        $form = $this->task(['title' => 'Ethics form', 'due_at' => CarbonImmutable::parse('2026-11-13 17:00', 'Asia/Kuala_Lumpur')->utc()]);
+        $this->patch(route('tasks.update', $form), ['status' => Task::WAITING]);
+        $this->assertSame('2026-11-12', $form->fresh()->follow_up_on->toDateString());
+        // Due today: follow up today.
+        $this->post(route('tasks.store'), ['text' => 'Grant letter today waiting HR'])->assertSessionHasNoErrors();
+        $this->assertSame('2026-11-11', Task::latest('id')->first()->follow_up_on->toDateString());
+
+        // Waiting on something already overdue, with its day still to come: it's for today.
+        $part = $this->task(['title' => 'Group part', 'status' => Task::WAITING, 'waiting_for' => 'Aisha', 'follow_up_on' => '2026-11-20',
+            'due_at' => CarbonImmutable::parse('2026-11-10 17:00', 'Asia/Kuala_Lumpur')->utc()]);
+        $this->get(route('home'))->assertInertia(fn ($page) => $page
+            ->where('followUps.due', fn ($rows) => collect($rows)->pluck('id')->contains($part->id))
+            ->where('followUps.later', 0));
+    }
+
     public function test_a_reminder_comes_once_on_each_follow_up_day_at_the_time_picked(): void
     {
         $today = $this->task(['title' => 'Ethics form', 'status' => Task::WAITING, 'waiting_for' => 'Dr. Lim', 'follow_up_on' => '2026-11-11']);
@@ -184,6 +202,7 @@ class FollowUpsTest extends TestCase
 
         // 10:00, after 9:00: today's and the late one, once each.
         $this->assertSame([[$late->id, 2], [$today->id, 0]], array_map(fn ($f) => [$f['taskId'], $f['late']], $due()));
+        $this->postJson(route('reminders.seen'), ['followUps' => [$late->id, $today->id]])->assertOk(); // their cards closed
         $this->assertSame([], $due());
         // Moved to another day: it reminds again when that day comes.
         $today->update(['follow_up_on' => '2026-11-12']);

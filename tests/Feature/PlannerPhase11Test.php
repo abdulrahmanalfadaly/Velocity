@@ -45,6 +45,35 @@ class PlannerPhase11Test extends TestCase
         ))->all();
     }
 
+    /** Minutes booked for a task. */
+    private function minutesFor(Task $task): int
+    {
+        return (int) PlannerBlock::where('task_id', $task->id)->get()->sum(fn (PlannerBlock $b) => $b->minutes());
+    }
+
+    public function test_work_finished_today_counts_toward_the_hours_a_day(): void
+    {
+        $this->user->forceFill(['planner_settings' => ['cap' => 1]])->save(); // at most 4 h a day
+        // Two hours this morning on a task that is done now.
+        $done = $this->task('Lab report', ['est_hours' => 2]);
+        $this->user->plannerBlocks()->create(['task_id' => $done->id, 'starts_at' => CarbonImmutable::parse('2026-11-11 08:00', self::TZ)->utc(),
+            'ends_at' => CarbonImmutable::parse('2026-11-11 10:00', self::TZ)->utc(), 'pinned' => false]);
+        $this->post(route('tasks.complete', $done));
+        $essay = $this->task('Essay', ['est_hours' => 3]);
+
+        $this->post(route('planner.plan'), ['date' => '2026-11-11', 'span' => 'day'])->assertSessionHasNoErrors();
+        $this->assertSame(120, $this->minutesFor($essay));
+    }
+
+    public function test_a_task_and_its_subtasks_made_into_tasks_are_not_booked_twice(): void
+    {
+        $essay = $this->task('Essay', ['est_hours' => 3]);
+        $intro = $this->task('Intro', ['est_hours' => 1, 'parent_id' => $essay->id]);
+
+        $this->post(route('planner.plan'), ['date' => '2026-11-11', 'span' => 'day'])->assertSessionHasNoErrors();
+        $this->assertSame([120, 60], [$this->minutesFor($essay), $this->minutesFor($intro)]);
+    }
+
     public function test_reserved_time_is_planned_around_and_is_not_work(): void
     {
         $this->post(route('blocks.store'), ['kind' => 'reserved', 'label' => '  Keep free ', 'date' => '2026-11-11', 'start' => '10:00', 'minutes' => 240])

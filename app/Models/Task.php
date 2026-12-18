@@ -36,7 +36,7 @@ class Task extends Model
     public const ENERGY = ['low', 'normal', 'high'];
 
     protected $fillable = [
-        'project_id', 'goal_id', 'parent_id', 'title', 'notes', 'importance', 'urgency', 'due_at', 'est_hours', 'energy',
+        'project_id', 'goal_id', 'parent_id', 'title', 'notes', 'importance', 'urgency', 'due_at', 'est_hours', 'est_guess', 'energy',
         'status', 'waiting_for', 'available_from', 'completed_at', 'score_at_completion',
         'repeat_unit', 'repeat_every', 'repeat_days', 'repeat_until', 'repeat_anchor', 'repeat_day', 'repeated_from_id',
         'follow_up_on', 'follow_up_reminded_on', 'waiting_since', 'cancelled_at', 'cancel_reason', 'archived_at', 'unarchived_at', 'captured_at',
@@ -48,6 +48,7 @@ class Task extends Model
             'importance' => 'integer',
             'urgency' => 'integer',
             'est_hours' => 'float',
+            'est_guess' => 'float',
             'score_at_completion' => 'float',
             'due_at' => 'datetime',
             'available_from' => 'datetime',

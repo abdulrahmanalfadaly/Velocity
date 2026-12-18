@@ -48,6 +48,15 @@ class RemindersTest extends TestCase
         return $this->getJson(route('reminders.due'))->assertOk()->json('reminders');
     }
 
+    /** The cards shown now, then closed. */
+    private function closeDue(): array
+    {
+        $shown = $this->due();
+        $this->postJson(route('reminders.seen'), ['reminders' => array_column($shown, 'id')])->assertOk();
+
+        return $shown;
+    }
+
     private function nextAt(TaskReminder $r): ?string
     {
         return $r->fresh()->next_at?->timezone(self::TZ)->format('Y-m-d H:i');
@@ -90,15 +99,20 @@ class RemindersTest extends TestCase
         $first = $this->at($now, '2026-11-11 09:55');
         $this->at($this->task(['title' => 'Later today']), '2026-11-11 15:00');
         $this->at($this->task(['title' => 'Done one', 'status' => 'done']), '2026-11-11 08:00');
-        $this->at($this->task(['title' => 'Theirs'], User::factory()->create()), '2026-11-11 08:00');
+        $theirs = $this->at($this->task(['title' => 'Theirs'], User::factory()->create()), '2026-11-11 08:00');
 
         $shown = $this->due();
         $this->assertSame(['Now'], array_column($shown, 'title'));
         $this->assertSame([$first->id, $now->id, 'at', '2026-11-11T04:00:00Z'], [$shown[0]['id'], $shown[0]['taskId'], $shown[0]['kind'], $shown[0]['dueAt']]);
-        $this->assertSame([], $this->due()); // shown once
+        // It stays (another page, a reload, a second window) until its card is closed; then it's used up.
+        $this->assertSame(['Now'], array_column($this->due(), 'title'));
+        $this->postJson(route('reminders.seen'), ['reminders' => [$first->id, $theirs->id]])->assertOk();
+        $this->assertSame([], $this->due());
+        $this->assertNull($theirs->fresh()->sent_at);
 
-        // The API's single "reminder_at" field: one "at a time" reminder at the new time, which shows again.
-        $this->patch(route('tasks.update', $now), ['reminder_at' => '2026-11-11T09:59']);
+        // The API's single "reminder_at" field: one "at a time" reminder at the new time, which shows again
+        // (setting only that once crashed: nothing else was left to save).
+        $this->patch(route('tasks.update', $now), ['reminder_at' => '2026-11-11T09:59'])->assertRedirect();
         $this->assertSame(1, $now->reminders()->count());
         $this->assertSame(['Now'], array_column($this->due(), 'title'));
         $this->patch(route('tasks.update', $now), ['reminder_at' => null]);
@@ -134,13 +148,13 @@ class RemindersTest extends TestCase
         $this->assertSame([], $this->due());
         $this->assertSame('2026-11-11 10:30', $this->nextAt($bug));
         config(['velocity.fixed_now' => '2026-11-11 10:30']);
-        $this->assertSame([$bug->id], array_column($this->due(), 'id'));
+        $this->assertSame([$bug->id], array_column($this->closeDue(), 'id'));
         $this->assertSame([], $this->due());
         $this->assertSame('2026-11-11 11:00', $this->nextAt($bug));
 
         // Missed ones never pile up: an hour and a half later it shows once, then waits another 30 minutes.
         config(['velocity.fixed_now' => '2026-11-11 12:31']);
-        $this->assertSame([$bug->id], array_column($this->due(), 'id'));
+        $this->assertSame([$bug->id], array_column($this->closeDue(), 'id'));
         $this->assertSame('2026-11-11 13:01', $this->nextAt($bug));
 
         $this->post(route('tasks.complete', $task));

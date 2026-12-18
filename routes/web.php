@@ -229,6 +229,7 @@ Route::middleware(['auth'])->group(function () {
         Route::delete('focus/{session}', [FocusController::class, 'destroy'])->name('focus.destroy');
         Route::post('focus/{id}/restore', [FocusController::class, 'restore'])->whereNumber('id')->name('focus.restore');
         Route::get('reminders/due', [ReminderController::class, 'due'])->name('reminders.due');
+        Route::post('reminders/seen', [ReminderController::class, 'seen'])->name('reminders.seen');
         Route::post('tasks/{task}/reminders', [ReminderController::class, 'store'])->name('reminders.store');
         Route::delete('reminders/{reminder}', [ReminderController::class, 'destroy'])->name('reminders.destroy');
         Route::post('reminders/{id}/restore', [ReminderController::class, 'restore'])->whereNumber('id')->name('reminders.restore');

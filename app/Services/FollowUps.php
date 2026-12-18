@@ -37,12 +37,15 @@ class FollowUps
             ->with(['project.goal', 'people:id,name'])->withCount(self::nudgeCount())->orderBy('follow_up_on')->orderBy('id')->get();
         $on = fn (Task $t) => $t->follow_up_on?->toDateString();
         $row = fn (Task $t) => self::present($t, $today, $list->rankOf($t->id));
+        // Waiting on something due today or already overdue: follow up now, whatever day was set (waiting tasks aren't ranked, so nothing else shows it).
+        $now = fn (Task $t) => ($on($t) && $on($t) <= $day)
+            || ($t->status === Task::WAITING && $t->due_at && $t->due_at->timezone($today->timezone)->toDateString() <= $day);
 
         return [
-            'due' => $open->filter(fn ($t) => $on($t) && $on($t) <= $day)->map($row)->values(),
-            'waiting' => $open->filter(fn ($t) => ! $on($t) && $t->status === Task::WAITING)->sortBy(fn ($t) => $t->waiting_since?->getTimestamp() ?? 0)->map($row)->values(),
-            'soon' => $open->filter(fn ($t) => $on($t) && $on($t) > $day && $on($t) <= $soon)->map($row)->values(),
-            'later' => $open->filter(fn ($t) => $on($t) && $on($t) > $soon)->count(),
+            'due' => $open->filter($now)->map($row)->values(),
+            'waiting' => $open->filter(fn ($t) => ! $now($t) && ! $on($t) && $t->status === Task::WAITING)->sortBy(fn ($t) => $t->waiting_since?->getTimestamp() ?? 0)->map($row)->values(),
+            'soon' => $open->filter(fn ($t) => ! $now($t) && $on($t) && $on($t) <= $soon)->map($row)->values(),
+            'later' => $open->filter(fn ($t) => ! $now($t) && $on($t) && $on($t) > $soon)->count(),
             // For "+": your People to pick "Who?" from, and the day it suggests (Settings → Tasks).
             'people' => $user->people()->whereNull('archived_at')->orderBy('name')->pluck('name'),
             'after' => (int) $user->follow_up_days,

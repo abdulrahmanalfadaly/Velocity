@@ -84,12 +84,25 @@ export function FocusTimer({ variant }: { variant: 'chip' | 'float' }) {
         if (f.sound) chime();
         if (notifyState() === 'on') {
             const what = moment.endsWith('break') ? 'Break’s over' : pomodoro ? `Round ${f.round ?? 1} done` : 'Focus time is up';
-            new Notification(what, { body: f.subject?.title ?? 'Your focus session', tag: `velocity-focus-${moment}` });
+            try {
+                new Notification(what, { body: f.subject?.title ?? 'Your focus session', tag: `velocity-focus-${moment}` });
+            } catch {
+                // Some browsers (Android) can't make one this way: the chime and the chip still tell.
+            }
         }
         // Settings → Focus: a timer can stop by itself when its time is up.
         if (moment.endsWith('over') && !pomodoro && f.timeUp === 'stop') router.post(route('focus.stop', f.id), {}, keep);
         else if (pomodoro || phase === 'break') router.reload({ only: ['focusSession'] });
     }, [moment, f, variant, pomodoro, phase]);
+
+    // Back after the laptop slept or the window was hidden: the server may have stopped a forgotten timer.
+    const running = !!f && variant === 'chip';
+    useEffect(() => {
+        if (!running) return;
+        const onVisible = () => !document.hidden && router.reload({ only: ['focusSession'] });
+        document.addEventListener('visibilitychange', onVisible);
+        return () => document.removeEventListener('visibilitychange', onVisible);
+    }, [running]);
 
     if (!f) return null;
     const cls = variant === 'chip' ? 'focus-chip' : 'focus-float';
@@ -362,7 +375,8 @@ export function FocusDone() {
                     onSubmit={(e) => {
                         e.preventDefault();
                         const h = Number(hours);
-                        if (h > 0 && h !== shown.estHours) router.patch(route('tasks.update', shown.taskId), { est_hours: h }, keep);
+                        if (h > 0 && h !== shown.estHours)
+                            router.patch(route('tasks.update', shown.taskId), { est_hours: h, hours_left: true }, keep);
                         saveNote();
                         close();
                     }}

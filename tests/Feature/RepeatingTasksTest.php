@@ -60,6 +60,22 @@ class RepeatingTasksTest extends TestCase
         $this->get(route('tasks.index'))->assertInertia(fn ($page) => $page->where('tasks.0.id', $next->id)->where('tasks.0.repeat', ['unit' => 'week', 'every' => 1]));
     }
 
+    public function test_the_next_one_keeps_the_hours_guessed_not_the_hours_left(): void
+    {
+        $task = $this->task(['title' => 'Lab report', 'due_at' => $this->local('2026-11-16 17:00'), 'repeat_unit' => 'week', 'est_hours' => 3]);
+        // After focus, "Hours left?" 0.5.
+        $this->patch(route('tasks.update', $task), ['est_hours' => 0.5, 'hours_left' => true])->assertSessionHasNoErrors();
+        $this->assertSame([0.5, 3.0], [$task->fresh()->est_hours, $task->fresh()->est_guess]);
+        $this->post(route('tasks.complete', $task));
+        $next = $this->copyOf($task);
+        $this->assertSame([3.0, null], [$next->est_hours, $next->est_guess]);
+
+        // A new guess typed in the task is the one from then on.
+        $this->patch(route('tasks.update', $next), ['est_hours' => 4]);
+        $this->post(route('tasks.complete', $next));
+        $this->assertSame(4.0, $this->copyOf($next)->est_hours);
+    }
+
     public function test_an_overdue_repeating_task_skips_dates_already_past(): void
     {
         $task = $this->task(['due_at' => $this->local('2026-11-02 09:00'), 'repeat_unit' => 'day']);

@@ -1,3 +1,4 @@
+import { sendJson } from '@/lib/http';
 import { Clock } from '@/lib/velocity';
 import { router } from '@inertiajs/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -17,6 +18,8 @@ interface Reminder {
     remindAt: string;
     dueAt: string | null;
 }
+/** One reminder at one time ("Bug me" and snoozed ones come back with a new time, as a new one). */
+const reminderKey = (r: Reminder) => `velocity-${r.id}-${r.remindAt}`;
 
 /** A birthday or another date coming round. */
 interface DateReminder {
@@ -26,16 +29,22 @@ interface DateReminder {
     date: string;
     days: number;
     turns: number | null;
+    /** Snoozed until then (it came back). */
+    snoozed?: string | null;
 }
+const dateKey = (d: DateReminder) => `velocity-date-${d.id}-${d.date}-${d.snoozed ?? ''}`;
 
 /** A follow-up whose day has come (Settings → Tasks → Follow-ups: "Remind me on the day"). */
 interface FollowUpReminder {
     taskId: number;
     title: string;
     who: string | null;
+    /** Its follow-up day. */
+    on: string;
     /** Days past its follow-up day (0 = today). */
     late: number;
 }
+const followKey = (f: FollowUpReminder) => `velocity-follow-${f.taskId}-${f.on}`;
 
 const followWhen = (f: FollowUpReminder) =>
     [f.late > 0 ? (f.late === 1 ? '1 day late' : `${f.late} days late`) : 'Follow up today', f.who ? `waiting for ${f.who}` : null]
@@ -59,10 +68,46 @@ export const notifyState = (): 'on' | 'off' | 'ask' | 'none' =>
 
 export const askToNotify = () => (typeof Notification !== 'undefined' ? Notification.requestPermission() : Promise.resolve('denied'));
 
+/** Windows notifications already shown in this browser: a card that stays doesn't pop up again on every check or page. */
+const NOTIFIED = 'velocity-notified';
+const firstTime = (key: string) => {
+    try {
+        const seen = JSON.parse(localStorage.getItem(NOTIFIED) ?? '[]') as string[];
+        if (seen.includes(key)) return false;
+        localStorage.setItem(NOTIFIED, JSON.stringify([...seen, key].slice(-200)));
+    } catch {
+        // No storage: it shows anyway.
+    }
+    return true;
+};
+
+/** A Windows notification when allowed, once for each reminder. Some browsers (Android) can't make one this way: the card still shows. */
+const notify = (key: string, title: string, body: string, onClick: () => void) => {
+    if (notifyState() !== 'on' || !firstTime(key)) return;
+    try {
+        const n = new Notification(title, { body, tag: key });
+        n.onclick = () => {
+            window.focus();
+            onClick();
+            n.close();
+        };
+    } catch {
+        // No notifications here.
+    }
+};
+
+/** Closed or acted on: used up on the server. */
+const seen = (ids: { reminders?: number[]; dates?: number[]; followUps?: number[] }) =>
+    sendJson('POST', route('reminders.seen'), ids, true).catch(() => undefined);
+
+/** How long a card closed here stays off the list while the server hears about it. */
+const SETTLE = 120_000;
+
 /**
  * While Velocity is open it asks every 30 seconds (and whenever the window comes
  * back into view) for reminders that are due. Each one shows as a card here, and as
- * a Windows notification when that is allowed.
+ * a Windows notification when that is allowed. A card stays (on every page, in every
+ * window) until it is closed or acted on.
  */
 export function Reminders({ clock, onOpen }: { clock: Clock; onOpen: (taskId: number) => void }) {
     const [shown, setShown] = useState<Reminder[]>([]);
@@ -70,6 +115,7 @@ export function Reminders({ clock, onOpen }: { clock: Clock; onOpen: (taskId: nu
     const [follow, setFollow] = useState<FollowUpReminder[]>([]);
     const [copied, setCopied] = useState<number | null>(null);
     const busy = useRef(false);
+    const gone = useRef(new Map<string, number>());
     // The latest clock and handler, without restarting the 30-second check whenever the page updates.
     const latest = useRef({ clock, onOpen });
     latest.current = { clock, onOpen };
@@ -81,54 +127,26 @@ export function Reminders({ clock, onOpen }: { clock: Clock; onOpen: (taskId: nu
             const res = await fetch(route('reminders.due'), { headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' } });
             if (!res.ok) return;
             const {
-                reminders,
+                reminders = [],
                 dates: due = [],
                 followUps = [],
-            } = (await res.json()) as { reminders: Reminder[]; dates?: DateReminder[]; followUps?: FollowUpReminder[] };
-            if (followUps.length) {
-                setFollow((now) => [...now.filter((f) => !followUps.some((x) => x.taskId === f.taskId)), ...followUps]);
-                if (notifyState() === 'on') {
-                    followUps.forEach((f) => {
-                        const n = new Notification(`Follow up: ${f.title}`, { body: followWhen(f), tag: `velocity-follow-${f.taskId}` });
-                        n.onclick = () => {
-                            window.focus();
-                            latest.current.onOpen(f.taskId);
-                            n.close();
-                        };
-                    });
-                }
-            }
-            if (due.length) {
-                setDates((now) => [...now.filter((d) => !due.some((x) => x.id === d.id)), ...due]);
-                if (notifyState() === 'on') {
-                    due.forEach((d) => {
-                        const n = new Notification(d.title, { body: when(d), tag: `velocity-date-${d.id}` });
-                        n.onclick = () => {
-                            window.focus();
-                            router.visit(`/people?person=${d.personId}`);
-                            n.close();
-                        };
-                    });
-                }
-            }
-            if (!reminders.length) return;
-            setShown((now) => [...now.filter((r) => !reminders.some((x) => x.id === r.id)), ...reminders]);
-            if (notifyState() === 'on') {
-                const { clock, onOpen } = latest.current;
-                reminders.forEach((r) => {
-                    const n = new Notification(r.title, {
-                        body: r.dueAt
-                            ? `Due ${clock.date(r.dueAt, { weekday: 'short', day: 'numeric', month: 'short' })}, ${clock.time(r.dueAt)}`
-                            : 'Reminder',
-                        tag: `velocity-${r.taskId}`,
-                    });
-                    n.onclick = () => {
-                        window.focus();
-                        onOpen(r.taskId);
-                        n.close();
-                    };
-                });
-            }
+            } = (await res.json()) as { reminders?: Reminder[]; dates?: DateReminder[]; followUps?: FollowUpReminder[] };
+            const { clock } = latest.current;
+            const here = (key: string) => Date.now() - (gone.current.get(key) ?? 0) > SETTLE;
+            // The server's list is the one to show: a card closed in another window goes here too.
+            setFollow(followUps.filter((f) => here(followKey(f))));
+            setDates(due.filter((d) => here(dateKey(d))));
+            setShown(reminders.filter((r) => here(reminderKey(r))));
+            followUps.forEach((f) => notify(followKey(f), `Follow up: ${f.title}`, followWhen(f), () => latest.current.onOpen(f.taskId)));
+            due.forEach((d) => notify(dateKey(d), d.title, when(d), () => router.visit(`/people?person=${d.personId}`)));
+            reminders.forEach((r) =>
+                notify(
+                    reminderKey(r),
+                    r.title,
+                    r.dueAt ? `Due ${clock.date(r.dueAt, { weekday: 'short', day: 'numeric', month: 'short' })}, ${clock.time(r.dueAt)}` : 'Reminder',
+                    () => latest.current.onOpen(r.taskId),
+                ),
+            );
         } catch {
             // Offline or the server is stopping: try again next time.
         } finally {
@@ -147,9 +165,22 @@ export function Reminders({ clock, onOpen }: { clock: Clock; onOpen: (taskId: nu
         };
     }, [check]);
 
-    const drop = (id: number) => setShown((now) => now.filter((r) => r.id !== id));
-    const dropDate = (id: number) => setDates((now) => now.filter((d) => d.id !== id));
-    const dropFollow = (id: number) => setFollow((now) => now.filter((f) => f.taskId !== id));
+    /** Off the cards; $used: closed or opened (snooze, done and "stop bugging" tell the server themselves). */
+    const drop = (r: Reminder, used = true) => {
+        gone.current.set(reminderKey(r), Date.now());
+        setShown((now) => now.filter((x) => x.id !== r.id));
+        if (used) seen({ reminders: [r.id] });
+    };
+    const dropDate = (d: DateReminder, used = true) => {
+        gone.current.set(dateKey(d), Date.now());
+        setDates((now) => now.filter((x) => x.id !== d.id));
+        if (used) seen({ dates: [d.id] });
+    };
+    const dropFollow = (f: FollowUpReminder) => {
+        gone.current.set(followKey(f), Date.now());
+        setFollow((now) => now.filter((x) => x.taskId !== f.taskId));
+        seen({ followUps: [f.taskId] });
+    };
     if (!shown.length && !dates.length && !follow.length) return null;
 
     return (
@@ -166,7 +197,7 @@ export function Reminders({ clock, onOpen }: { clock: Clock; onOpen: (taskId: nu
                             <button
                                 className="btn btn-primary btn-sm"
                                 onClick={() => {
-                                    dropFollow(f.taskId);
+                                    dropFollow(f);
                                     onOpen(f.taskId);
                                 }}
                             >
@@ -185,7 +216,7 @@ export function Reminders({ clock, onOpen }: { clock: Clock; onOpen: (taskId: nu
                             </button>
                         </div>
                     </div>
-                    <button className="icon-btn reminder-close" aria-label="Dismiss" title="Dismiss" onClick={() => dropFollow(f.taskId)}>
+                    <button className="icon-btn reminder-close" aria-label="Dismiss" title="Dismiss" onClick={() => dropFollow(f)}>
                         <Icon name="x" />
                     </button>
                 </div>
@@ -202,7 +233,7 @@ export function Reminders({ clock, onOpen }: { clock: Clock; onOpen: (taskId: nu
                             <button
                                 className="btn btn-primary btn-sm"
                                 onClick={() => {
-                                    dropDate(d.id);
+                                    dropDate(d);
                                     router.visit(`/people?person=${d.personId}`);
                                 }}
                             >
@@ -213,7 +244,7 @@ export function Reminders({ clock, onOpen }: { clock: Clock; onOpen: (taskId: nu
                                     key={f}
                                     className="btn btn-secondary btn-sm"
                                     onClick={() => {
-                                        dropDate(d.id);
+                                        dropDate(d, false);
                                         router.post(route('person-dates.snooze', d.id), { for: f }, { preserveScroll: true, preserveState: true });
                                     }}
                                 >
@@ -222,7 +253,7 @@ export function Reminders({ clock, onOpen }: { clock: Clock; onOpen: (taskId: nu
                             ))}
                         </div>
                     </div>
-                    <button className="icon-btn reminder-close" aria-label="Dismiss" title="Dismiss" onClick={() => dropDate(d.id)}>
+                    <button className="icon-btn reminder-close" aria-label="Dismiss" title="Dismiss" onClick={() => dropDate(d)}>
                         <Icon name="x" />
                     </button>
                 </div>
@@ -243,7 +274,7 @@ export function Reminders({ clock, onOpen }: { clock: Clock; onOpen: (taskId: nu
                             <button
                                 className="btn btn-primary btn-sm"
                                 onClick={() => {
-                                    drop(r.id);
+                                    drop(r);
                                     onOpen(r.taskId);
                                 }}
                             >
@@ -256,7 +287,7 @@ export function Reminders({ clock, onOpen }: { clock: Clock; onOpen: (taskId: nu
                                 placeholder="Snooze"
                                 search={false}
                                 onChange={(v) => {
-                                    drop(r.id);
+                                    drop(r, false);
                                     router.post(
                                         route('reminders.snooze', r.id),
                                         v === 'tomorrow' ? { until: `${tomorrow(clock)}T09:00` } : { minutes: Number(v) },
@@ -280,14 +311,14 @@ export function Reminders({ clock, onOpen }: { clock: Clock; onOpen: (taskId: nu
                                 value=""
                                 onChange={(v) => {
                                     if (!v) return;
-                                    drop(r.id);
+                                    drop(r, false);
                                     router.post(route('reminders.snooze', r.id), { until: v }, keep);
                                 }}
                             />
                             <button
                                 className="btn btn-ghost btn-sm"
                                 onClick={() => {
-                                    drop(r.id);
+                                    drop(r);
                                     router.post(route('tasks.complete', r.taskId), {}, keep);
                                 }}
                             >
@@ -298,7 +329,7 @@ export function Reminders({ clock, onOpen }: { clock: Clock; onOpen: (taskId: nu
                                 <button
                                     className="btn btn-ghost btn-sm"
                                     onClick={() => {
-                                        drop(r.id);
+                                        drop(r, false);
                                         router.delete(route('reminders.destroy', r.id), keep);
                                     }}
                                 >
@@ -307,7 +338,7 @@ export function Reminders({ clock, onOpen }: { clock: Clock; onOpen: (taskId: nu
                             )}
                         </div>
                     </div>
-                    <button className="icon-btn reminder-close" aria-label="Dismiss" title="Dismiss" onClick={() => drop(r.id)}>
+                    <button className="icon-btn reminder-close" aria-label="Dismiss" title="Dismiss" onClick={() => drop(r)}>
                         <Icon name="x" />
                     </button>
                 </div>

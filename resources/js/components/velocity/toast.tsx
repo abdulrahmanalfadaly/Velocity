@@ -62,7 +62,7 @@ const UNDO: Record<string, { method: 'post' | 'patch' | 'put' | 'delete'; route:
     'unarchive-goal': { method: 'post', route: 'goals.unarchive' },
     'delete-goal': { method: 'delete', route: 'goals.destroy' },
     'patch-goal': { method: 'patch', route: 'goals.update' },
-    'habit-count': { method: 'post', route: 'habits.check' },
+    'put-habit-pause': { method: 'post', route: 'habits.put-pause' },
     'put-weights': { method: 'put', route: 'weights.update' },
     unplan: { method: 'post', route: 'planner.unplan' },
     'remove-block': { method: 'delete', route: 'blocks.destroy' },

@@ -7,6 +7,7 @@ use App\Models\Task;
 use App\Models\User;
 use App\Services\RankingService;
 use App\Support\FocusSettings;
+use Carbon\CarbonImmutable;
 
 /**
  * Starting and stopping the focus timer, shared by the screens and the API.
@@ -24,6 +25,9 @@ class FocusActions
 
     /** A Pomodoro left alone this long after its break (or round) ended is over. */
     private const STALE_SECONDS = 2 * 3600;
+
+    /** Velocity closed (or the laptop asleep) this long, past a timer's planned end: the timer was forgotten. */
+    public const FORGOTTEN_SECONDS = 30 * 60;
 
     public function __construct(private readonly RankingService $ranking) {}
 
@@ -56,10 +60,13 @@ class FocusActions
         return $session;
     }
 
-    /** Ends a session and returns the seconds focused (under a minute: the session is not kept). A Pomodoro round never counts past its end. */
-    public function finish(FocusSession $session): int
+    /**
+     * Ends a session and returns the seconds focused (under a minute: the session is not kept). A Pomodoro round never counts past its end.
+     * $at: when it ended, if not now (a forgotten timer).
+     */
+    public function finish(FocusSession $session, ?CarbonImmutable $at = null): int
     {
-        $now = $this->ranking->now();
+        $now = $at ?? $this->ranking->now();
         $seconds = $session->elapsed($now);
         if ($seconds < self::MIN_SECONDS) {
             $session->forceDelete();
@@ -106,6 +113,18 @@ class FocusActions
         ]);
     }
 
+    /** When a running timer was left: past its planned end (or with none), and Velocity not open for a while. */
+    private function forgottenAt(FocusSession $session, CarbonImmutable $now): ?CarbonImmutable
+    {
+        $seen = $session->seen_at ?? $session->started_at;
+        $end = $session->started_at->addSeconds(($session->planned_minutes ?? 0) * 60 + $session->paused_seconds);
+        if ($now->getTimestamp() - $seen->getTimestamp() < self::FORGOTTEN_SECONDS || $now < $end) {
+            return null;
+        }
+
+        return $seen->max($end)->min($now);
+    }
+
     /** The next round of a Pomodoro, on the same task (if it's still open) or the same project, goal, habit or note, with the same intention. */
     public function nextRound(User $user, FocusSession $last): FocusSession
     {
@@ -125,6 +144,16 @@ class FocusActions
         $settings = FocusSettings::of($user);
         $extra = ['sound' => $settings['sound'], 'every' => $settings['every'], 'timeUp' => $settings['timeUp']];
         $running = self::running($user);
+        // A timer that keeps counting, left running while Velocity was closed or the laptop slept: it ends at its planned
+        // end, or when Velocity was last open if that was later (not hours later, when it is opened again).
+        if ($running && $running->mode !== 'pomodoro' && ! $running->paused_at && ($at = $this->forgottenAt($running, $now))) {
+            $this->finish($running, $at);
+            $running = null;
+        }
+        // Velocity is open now (this runs on every page and on the reminders' 30-second check).
+        if ($running && (! $running->seen_at || $now->getTimestamp() - $running->seen_at->getTimestamp() >= 60)) {
+            $running->update(['seen_at' => $now]);
+        }
         // A timer set to stop when its time is up, left past its end while Velocity was closed: stopped at its end.
         if ($running && $running->mode !== 'pomodoro' && $settings['timeUp'] === 'stop' && ! $running->paused_at && $running->planned_minutes
             && $running->elapsed($now) >= $running->planned_minutes * 60 + self::GRACE_SECONDS) {

@@ -14,7 +14,8 @@ use Illuminate\Support\Collection;
  *
  *  1. Tasks in ranking order (the report's formula). Then tasks that can only start
  *     later in the period, from their start date, earliest due first.
- *  2. Each task gets its hours of work, minus the time already booked for it.
+ *  2. Each task gets its hours of work, minus the time already booked for it (and minus what its
+ *     subtasks made into tasks hold: they are booked on their own).
  *  3. Only inside working hours, around classes and events (with a gap), never in the past.
  *  4. Fill the working hours (the default), or, when Settings → Planner says so, at most H hours a day: the
  *     same H the formula's workload score uses (Settings → Tasks → Hours a day).
@@ -64,7 +65,10 @@ class PlanBuilder
         $blocks = $user->plannerBlocks()->active()->get();
         $bookedAhead = $this->bookedAhead($blocks, $now);
         $perDay = [];
-        foreach ($blocks->filter(fn ($b) => $b->isWork()) as $b) {
+        // Work already done today counts too: a finished task's blocks are gone from the grid, not from the day.
+        $done = $user->plannerBlocks()->where('starts_at', '>=', $start)->where('starts_at', '<', $now)
+            ->whereHas('task', fn ($t) => $t->where('status', Task::DONE))->get();
+        foreach ($blocks->filter(fn ($b) => $b->isWork())->concat($done) as $b) {
             $d = $b->starts_at->timezone($tz)->toDateString();
             $perDay[$d] = ($perDay[$d] ?? 0) + $b->minutes();
         }
@@ -79,8 +83,9 @@ class PlanBuilder
         if ($only) {
             $queue = array_values(array_filter($queue, fn ($q) => $q[0]->id === $only));
         }
+        $inSubtasks = $this->inSubtasks($user);
         foreach ($queue as [$task, $availableFrom]) {
-            $need = (int) round($task->est_hours * 60) - (int) ($bookedAhead[$task->id] ?? 0);
+            $need = $this->work($task, $inSubtasks) - (int) ($bookedAhead[$task->id] ?? 0);
             if ($need <= 0) {
                 continue;
             }
@@ -131,9 +136,10 @@ class PlanBuilder
         $now = $this->ranking->now();
         [$start, $end] = self::period($days, $user->timezone);
         $booked = $this->bookedAhead($user->plannerBlocks()->active()->get(), $now);
+        $inSubtasks = $this->inSubtasks($user);
         $out = [];
         foreach ($this->queue($user, $list, $start, $end) as [$task]) {
-            $need = (int) round($task->est_hours * 60) - (int) ($booked[$task->id] ?? 0);
+            $need = $this->work($task, $inSubtasks) - (int) ($booked[$task->id] ?? 0);
             if ($need > 0) {
                 $out[] = [
                     'taskId' => $task->id,
@@ -153,6 +159,19 @@ class PlanBuilder
     public static function period(array $days, string $tz): array
     {
         return [CarbonImmutable::parse($days[0], $tz)->startOfDay(), CarbonImmutable::parse(end($days), $tz)->startOfDay()->addDay()];
+    }
+
+    /** Hours of work in each task's open subtasks that were made into tasks of their own (by parent id). */
+    private function inSubtasks(User $user): Collection
+    {
+        return $user->tasks()->whereIn('status', Task::OPEN)->whereNotNull('parent_id')
+            ->groupBy('parent_id')->selectRaw('parent_id, sum(est_hours) as hours')->pluck('hours', 'parent_id');
+    }
+
+    /** A task's minutes of work that are its own: its hours, less what its subtasks made into tasks hold. */
+    private function work(Task $task, Collection $inSubtasks): int
+    {
+        return max(0, (int) round(($task->est_hours - (float) ($inSubtasks[$task->id] ?? 0)) * 60));
     }
 
     /** Minutes booked per task in blocks that are not over yet. */

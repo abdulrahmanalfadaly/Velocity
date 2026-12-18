@@ -53,6 +53,8 @@ class TaskActions
             'repeat_until' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
             'available_from' => ['sometimes', 'nullable', 'date'],
             'reminder_at' => ['sometimes', 'nullable', 'date'],
+            // The hours came from "Hours left?" after focus, not a new guess (the next repeat keeps the guess).
+            'hours_left' => ['sometimes', 'boolean'],
         ];
     }
 
@@ -104,12 +106,30 @@ class TaskActions
     {
         $on = ($parsed['followUp'] ?? null)?->toDateString();
         if (! empty($parsed['waiting'])) {
-            $on ??= $user->follow_up_days > 0 ? $this->ranking->now()->timezone($user->timezone)->addDays($user->follow_up_days)->toDateString() : null;
+            $on ??= $this->autoFollowUp($user, $parsed['due'] ?? null);
 
             return ['status' => Task::WAITING, 'waiting_for' => $parsed['waiting'], 'waiting_since' => $this->ranking->now(), 'follow_up_on' => $on];
         }
 
         return $on ? ['follow_up_on' => $on] : [];
+    }
+
+    /**
+     * The follow-up day set by itself (Settings → Tasks → Follow-ups): that many days from today,
+     * but never after the day before the task is due (today at the earliest), so the deadline doesn't pass first.
+     */
+    private function autoFollowUp(User $user, ?\DateTimeInterface $due): ?string
+    {
+        if ($user->follow_up_days <= 0) {
+            return null;
+        }
+        $today = $this->ranking->now()->timezone($user->timezone)->startOfDay();
+        $on = $today->addDays($user->follow_up_days);
+        if ($due) {
+            $on = $on->min(CarbonImmutable::instance($due)->timezone($user->timezone)->startOfDay()->subDay())->max($today);
+        }
+
+        return $on->toDateString();
     }
 
     /** What quick add makes of the words: title, due, hours, project, repeat, start, reminder, importance, waiting, follow-up. */
@@ -120,7 +140,10 @@ class TaskActions
         $people = $user->fyp_mode ? [] : $user->people()->whereNull('archived_at')->get(['name', 'nickname'])
             ->map(fn ($p) => ['name' => $p->name, 'nickname' => $p->nickname])->all();
 
-        return $this->parser->parse($text, $this->ranking->now()->timezone($user->timezone), $user->projects()->pluck('name', 'id')->all(), $plain, $people);
+        // "#name" picks one of the projects still in use (an archived one only by its own page).
+        $projects = $user->projects()->whereNull('archived_at')->pluck('name', 'id')->all();
+
+        return $this->parser->parse($text, $this->ranking->now()->timezone($user->timezone), $projects, $plain, $people);
     }
 
     public function create(User $user, array $fields): Task
@@ -170,6 +193,11 @@ class TaskActions
         } elseif (array_key_exists('due_at', $data) && $task->repeat_unit && ! $task->repeat_anchor) {
             $data['repeat_anchor'] = $task->due_at; // an older copy: the series stays where it was
         }
+        // "Hours left?" after focus: the first guess is kept, so the next repeat starts from it, not from what was left.
+        if (! empty($data['hours_left']) && isset($data['est_hours']) && $task->est_guess === null && (float) $data['est_hours'] !== (float) $task->est_hours) {
+            $data['est_guess'] = $task->est_hours;
+        }
+        unset($data['hours_left']);
         // A done or cancelled task is opened again only through reopen, which also handles its repeat copy.
         if (in_array($task->status, Task::FINISHED, true)) {
             unset($data['status']);
@@ -180,10 +208,10 @@ class TaskActions
             // Starting to wait sets a follow-up day by itself (Settings → Tasks → Follow-ups), unless it has one.
             if ($data['status'] === Task::WAITING && ! $user->fyp_mode && $user->follow_up_days > 0
                 && ! array_key_exists('follow_up_on', $data) && ! $task->follow_up_on) {
-                $data['follow_up_on'] = $this->ranking->now()->timezone($user->timezone)->addDays($user->follow_up_days)->toDateString();
+                $data['follow_up_on'] = $this->autoFollowUp($user, array_key_exists('due_at', $data) ? $data['due_at'] : $task->due_at);
             }
         }
-        if (! $data && ! $deps) {
+        if (! $data) {
             return null;
         }
         $before = $task->only(array_keys($data));
@@ -351,7 +379,7 @@ class TaskActions
             'importance' => $task->importance,
             'urgency' => $task->urgency,
             'due_at' => $due,
-            'est_hours' => $task->est_hours,
+            'est_hours' => $task->est_guess ?? $task->est_hours, // the guess, not what "Hours left?" left of it
             'energy' => $task->energy,
             'available_from' => $shift($task->available_from),
             'repeat_unit' => $task->repeat_unit,

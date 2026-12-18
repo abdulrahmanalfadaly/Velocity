@@ -167,5 +167,10 @@ class AccountTransferTest extends TestCase
         // A link inside a note to something that didn't come along is left as it was.
         $this->assertSame('<a href="/tasks?task=99">x</a>', AccountTransfer::relink('<a href="/tasks?task=99">x</a>', ['tasks' => [1 => 5]]));
         $this->assertSame('<img src="/notes/files/7"><a href="/notes?in=p1&amp;note=5">n</a>', AccountTransfer::relink('<img src="/notes/files/3"><a href="/notes?in=p1&amp;note=2">n</a>', ['note_files' => [3 => 7], 'notes' => [2 => 5]]));
+        // Notes are kept as editor JSON: pictures and links there too, with or without "\/".
+        $map = ['note_files' => [3 => 7], 'tasks' => [9 => 4], 'notes' => [2 => 5]];
+        $this->assertSame('{"attrs":{"src":"/notes/files/7"}},{"attrs":{"href":"/tasks?task=4"}}', AccountTransfer::relink('{"attrs":{"src":"/notes/files/3"}},{"attrs":{"href":"/tasks?task=9"}}', $map));
+        $this->assertSame('{"attrs":{"src":"\\/notes\\/files\\/7","href":"\\/notes?in=p1&note=5"}}', AccountTransfer::relink('{"attrs":{"src":"\\/notes\\/files\\/3","href":"\\/notes?in=p1&note=2"}}', $map));
+        $this->assertSame('{"attrs":{"href":"https://x.com/notes/files/3"}}', AccountTransfer::relink('{"attrs":{"href":"https://x.com/notes/files/3"}}', $map));
     }
 }

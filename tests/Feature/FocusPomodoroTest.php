@@ -29,6 +29,13 @@ class FocusPomodoroTest extends TestCase
         config(['velocity.fixed_now' => "2026-11-11 {$time}"]);
     }
 
+    /** Velocity open at that time: the window's 30-second check. */
+    private function openAt(string $time): void
+    {
+        $this->at($time);
+        $this->getJson(route('reminders.due'))->assertOk();
+    }
+
     private function task(array $attrs = []): Task
     {
         return $this->user->tasks()->create($attrs + ['title' => 'Chapter 4', 'importance' => 3, 'urgency' => 3, 'est_hours' => 3]);
@@ -123,11 +130,37 @@ class FocusPomodoroTest extends TestCase
     public function test_a_plain_timer_keeps_counting_past_its_time(): void
     {
         $this->post(route('focus.start'), ['minutes' => 25]);
+        $this->openAt('10:20');
         $this->at('10:40');
         $t = $this->timer();
         $this->assertSame(['focus', 'timer'], [$t['phase'], $t['mode']]);
         $this->post(route('focus.stop', $t['id']));
         $this->assertSame(40 * 60, FocusSession::sole()->seconds);
+    }
+
+    public function test_a_timer_left_running_while_velocity_was_closed_stops_where_it_was_left(): void
+    {
+        // Closed (or the laptop asleep) before its end: it counts its planned time.
+        $this->post(route('focus.start'), ['minutes' => 25]);
+        $this->openAt('10:20');
+        $this->at('16:00');
+        $this->assertNull($this->timer());
+        $this->assertSame(25 * 60, FocusSession::sole()->seconds);
+        FocusSession::sole()->forceDelete();
+
+        // Open past its end, then closed: it counts until Velocity was last open.
+        $this->post(route('focus.start'), ['minutes' => 25]);
+        $this->openAt('16:20');
+        $this->openAt('16:40');
+        $this->at('18:00');
+        $this->assertNull($this->timer());
+        $this->assertSame(40 * 60, FocusSession::sole()->seconds);
+        FocusSession::sole()->forceDelete();
+
+        // Away for a while but back before its end: still running.
+        $this->post(route('focus.start'), ['minutes' => 90]);
+        $this->at('19:00');
+        $this->assertSame('focus', $this->timer()['phase']);
     }
 
     public function test_task_done_in_the_timer_keeps_the_focus_and_ticks_the_task(): void
@@ -146,6 +179,7 @@ class FocusPomodoroTest extends TestCase
     {
         $task = $this->task();
         $this->post(route('focus.start'), ['task_id' => $task->id, 'minutes' => 50]);
+        $this->openAt('10:30');
         $this->at('10:50');
         $this->post(route('focus.stop', $this->timer()['id']))->assertSessionHas('focusDone.sessionId');
         $session = FocusSession::sole();
