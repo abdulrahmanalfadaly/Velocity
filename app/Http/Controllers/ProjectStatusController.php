@@ -27,24 +27,24 @@ class ProjectStatusController extends Controller
         return back()->with('toast', "“{$project->name}”: {$label}")->with('undo', $this->undo('project-status', $project->id, ['status' => $before]));
     }
 
-    /** "Complete project": the open tasks are cancelled ("cancel") or stay open ("keep"). */
+    /** "Complete project": the open tasks are marked done ("done"), cancelled ("cancel") or stay open ("keep"). */
     public function complete(Request $request, Project $project): RedirectResponse
     {
         $user = $request->user();
         $this->own($project, $user);
-        $open = $request->validate(['open' => ['required', Rule::in(['cancel', 'keep'])]])['open'];
+        $open = $request->validate(['open' => ['required', Rule::in(['done', 'cancel', 'keep'])]])['open'];
         if ($project->status === 'completed') {
             return back();
         }
         $before = $project->status;
-        $cancelled = $this->projects->complete($project, $user, $open === 'cancel');
-        $more = $cancelled ? ' · '.count($cancelled).' open '.(count($cancelled) === 1 ? 'task' : 'tasks').' cancelled' : '';
+        $closed = $this->projects->complete($project, $user, $open);
+        $more = $closed ? ' · '.count($closed).' open '.(count($closed) === 1 ? 'task' : 'tasks').($open === 'done' ? ' marked done' : ' cancelled') : '';
 
         return back()->with('toast', "Completed “{$project->name}”{$more}")
-            ->with('undo', $this->undo('uncomplete-project', $project->id, ['status' => $before, 'tasks' => $cancelled]));
+            ->with('undo', $this->undo('uncomplete-project', $project->id, ['status' => $before, 'tasks' => $closed]));
     }
 
-    /** Reopen a completed project, or undo "Complete": back to its status, and the tasks it cancelled open again. */
+    /** Reopen a completed project, or undo "Complete": back to its status, and the tasks it closed open again. */
     public function reopen(Request $request, Project $project): RedirectResponse
     {
         $user = $request->user();

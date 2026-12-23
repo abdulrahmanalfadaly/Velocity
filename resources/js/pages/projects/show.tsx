@@ -109,6 +109,13 @@ function WorldArt({ seed }: { seed: string }) {
     );
 }
 
+/** Completing a project with open tasks: what happens to them. */
+const COMPLETE_WITH: ['keep' | 'cancel' | 'done', string][] = [
+    ['keep', 'Keep them open'],
+    ['cancel', 'Cancel them'],
+    ['done', 'Mark them done'],
+];
+
 export default function ProjectShow() {
     const { props } = usePage<Props>();
     const clock = Clock.from(props.clock);
@@ -806,32 +813,22 @@ export default function ProjectShow() {
                                 Not yet
                             </button>
                             <div className="vform-foot-right">
-                                <button
-                                    type="button"
-                                    className="btn btn-secondary"
-                                    onClick={() =>
-                                        router.post(
-                                            route('projects.complete', project.id),
-                                            { open: 'keep' },
-                                            { ...keep, onSuccess: () => setCompleting(false) },
-                                        )
-                                    }
-                                >
-                                    Keep them open
-                                </button>
-                                <button
-                                    type="button"
-                                    className="btn btn-primary"
-                                    onClick={() =>
-                                        router.post(
-                                            route('projects.complete', project.id),
-                                            { open: 'cancel' },
-                                            { ...keep, onSuccess: () => setCompleting(false) },
-                                        )
-                                    }
-                                >
-                                    Cancel them and complete
-                                </button>
+                                {COMPLETE_WITH.map(([open, label]) => (
+                                    <button
+                                        key={open}
+                                        type="button"
+                                        className={`btn ${open === 'done' ? 'btn-primary' : 'btn-secondary'}`}
+                                        onClick={() =>
+                                            router.post(
+                                                route('projects.complete', project.id),
+                                                { open },
+                                                { ...keep, onSuccess: () => setCompleting(false) },
+                                            )
+                                        }
+                                    >
+                                        {label}
+                                    </button>
+                                ))}
                             </div>
                         </div>
                     </div>

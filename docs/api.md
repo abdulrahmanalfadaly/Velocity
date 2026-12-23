@@ -122,7 +122,7 @@ a project can serve several goals: `goal_ids` lists them, the first is its main 
 answers have `goalIds` (the old `goal_id` still sets just the main one) ·
 `GET /goals` · `POST /goals` `{"title", "why"?, "target"?, "target_date"?, "status"?, "progress_mode"?: "tasks"/"milestones"/"manual", "progress"?}` · `PATCH /goals/{id}` ·
 `POST /projects/{id}/status` `{"status": "planned"/"active"/"on_hold"}` (planned and on-hold tasks wait) ·
-`POST /projects/{id}/complete` `{"open": "cancel"/"keep"}` · `POST /projects/{id}/reopen` ·
+`POST /projects/{id}/complete` `{"open": "done"/"cancel"/"keep"}` · `POST /projects/{id}/reopen` ·
 `GET /projects/{id}/tasks` (`ranked` in the one ranking's order, `notReady`) ·
 `DELETE /projects/{id}` `{"tasks": "inbox"/"delete"}` (its notes and habits stay, out of it; `meta.undo` is what
 `POST /projects/{id}/restore` takes back) · `DELETE /goals/{id}` (its projects and tasks stay, without it; a project that serves another goal too gets that as its main one) ·

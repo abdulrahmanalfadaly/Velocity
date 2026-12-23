@@ -175,6 +175,28 @@ class ProjectsGoalsAreasTest extends TestCase
         $this->get(route('projects.index', ['area' => $other->id]))->assertInertia(fn ($page) => $page->where('area', null));
     }
 
+    public function test_completing_a_project_can_mark_its_open_tasks_done_and_undo_reopens_only_those(): void
+    {
+        $fyp = $this->user->projects()->create(['name' => 'FYP']);
+        $a = $this->task('Chapter 5', $fyp, ['status' => Task::DOING]);
+        $weekly = $this->task('Weekly log', $fyp, ['due_at' => now()->addDay(), 'repeat_unit' => 'week']);
+        $old = $this->task('Done one', $fyp, ['status' => Task::DONE, 'completed_at' => now()->subWeek()]);
+        $elsewhere = $this->task('Groceries');
+
+        $this->post(route('projects.complete', $fyp), ['open' => 'done'])->assertSessionHas('toast', 'Completed “FYP” · 2 open tasks marked done');
+        $undo = session('undo');
+        $this->assertSame(['completed', Task::DONE, Task::DONE, Task::TODO], [$fyp->fresh()->status, $a->fresh()->status, $weekly->fresh()->status, $elsewhere->fresh()->status]);
+        $this->assertNotNull($a->fresh()->completed_at);
+        $this->assertNotNull($a->fresh()->score_at_completion);
+        // The project is over: no next copy of the repeating one.
+        $this->assertSame(1, $this->user->tasks()->where('title', 'Weekly log')->count());
+
+        // Undo: only the tasks it closed open again, as they were.
+        $this->post(route('projects.reopen', $fyp), $undo['data']);
+        $this->assertSame(['active', Task::DOING, Task::TODO, Task::DONE], [$fyp->fresh()->status, $a->fresh()->status, $weekly->fresh()->status, $old->fresh()->status]);
+        $this->assertTrue($a->events()->where('type', 'completed')->first()->snapshot['undone']);
+    }
+
     public function test_a_goal_has_a_status_a_target_date_and_progress_by_milestones_or_by_hand(): void
     {
         $this->post(route('goals.store'), ['title' => 'Finish the FYP', 'color' => 1, 'status' => 'active', 'target_date' => '2027-06-30', 'progress_mode' => 'milestones'])->assertSessionHasNoErrors();

@@ -6,13 +6,14 @@ use App\Models\Goal;
 use App\Models\Project;
 use App\Models\Task;
 use App\Models\User;
+use App\Services\RankingService;
 use App\Support\Clock;
 use Illuminate\Support\Facades\DB;
 
 /** A project's status, completing it, and deleting a project or a goal (with Undo), shared by the screens and the API. */
 class ProjectActions
 {
-    public function __construct(private readonly TaskActions $tasks) {}
+    public function __construct(private readonly TaskActions $tasks, private readonly RankingService $ranking) {}
 
     /** Planned, active or on hold. Returns the status it had (for Undo). */
     public function setStatus(Project $project, string $status): string
@@ -24,31 +25,37 @@ class ProjectActions
     }
 
     /**
-     * Completes a project: its open tasks are cancelled ($cancelOpen) or stay
-     * open. Returns the ids of the tasks it cancelled (for Undo).
+     * Completes a project. Its open tasks are marked done ("done", each with the score it had; a
+     * repeating one makes no next copy), cancelled ("cancel") or stay open ("keep"). Returns the
+     * ids of the tasks it closed (for Undo).
      *
      * @return list<int>
      */
-    public function complete(Project $project, User $user, bool $cancelOpen): array
+    public function complete(Project $project, User $user, string $open): array
     {
-        $cancelled = [];
-        if ($cancelOpen) {
-            foreach ($project->tasks()->whereIn('status', Task::OPEN)->get() as $task) {
-                $this->tasks->cancel($task, $user, 'Project completed');
-                $cancelled[] = $task->id;
+        return DB::transaction(function () use ($project, $user, $open) {
+            $tasks = $open === 'keep' ? collect() : $project->tasks()->whereIn('status', Task::OPEN)->get();
+            $list = $open === 'done' && $tasks->isNotEmpty() ? $this->ranking->rank($user) : null;
+            foreach ($tasks as $task) {
+                if ($list) {
+                    $this->tasks->complete($task, $user, $list->scoreOf($task->id), lookUp: false, repeat: false);
+                } else {
+                    $this->tasks->cancel($task, $user, 'Project completed');
+                }
             }
-        }
-        $project->update(['status' => 'completed', 'completed_at' => app(Clock::class)->now()]);
+            $project->update(['status' => 'completed', 'completed_at' => app(Clock::class)->now()]);
 
-        return $cancelled;
+            return $tasks->pluck('id')->all();
+        });
     }
 
-    /** Open again (a status, active by default); tasks it cancelled when completing open again too. */
+    /** Open again (a status, active by default); with Undo, the tasks it closed when completing ($taskIds) open again too. */
     public function reopen(Project $project, User $user, ?string $status = null, array $taskIds = []): void
     {
         $project->update(['status' => $status ?? 'active', 'completed_at' => null]);
-        foreach ($project->tasks()->whereIn('id', $taskIds)->where('status', Task::CANCELLED)->get() as $task) {
+        foreach ($project->tasks()->whereIn('id', $taskIds)->whereIn('status', Task::FINISHED)->get() as $task) {
             $this->tasks->reopen($task, $user);
+            $this->tasks->undid($task, 'reopened', ['completed', 'cancelled']);
         }
     }
 

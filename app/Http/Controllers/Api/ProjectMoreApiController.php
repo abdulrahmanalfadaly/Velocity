@@ -33,18 +33,18 @@ class ProjectMoreApiController extends ApiController
         return $this->ok($this->present($project));
     }
 
-    /** {"open": "cancel" | "keep"}: what happens to its open tasks. */
+    /** {"open": "done" | "cancel" | "keep"}: what happens to its open tasks. */
     public function complete(Request $request, Project $project): JsonResponse
     {
         $user = $request->user();
         $this->own($project, $user);
-        $open = $request->validate(['open' => ['required', Rule::in(['cancel', 'keep'])]])['open'];
+        $open = $request->validate(['open' => ['required', Rule::in(['done', 'cancel', 'keep'])]])['open'];
         if ($project->status === 'completed') {
             throw ValidationException::withMessages(['project' => 'It is completed already.']);
         }
-        $cancelled = $this->projects->complete($project, $user, $open === 'cancel');
+        $closed = $this->projects->complete($project, $user, $open);
 
-        return $this->ok($this->present($project) + ['cancelledTasks' => $cancelled]);
+        return $this->ok($this->present($project) + ['cancelledTasks' => $open === 'cancel' ? $closed : [], 'doneTasks' => $open === 'done' ? $closed : []]);
     }
 
     /** {"tasks": "inbox" | "delete"}: its tasks go to the Inbox (the default) or are deleted too. meta.undo brings it back. */

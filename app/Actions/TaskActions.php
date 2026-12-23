@@ -228,16 +228,16 @@ class TaskActions
 
     /**
      * Marks one open task done with the score it had (looked up when not given),
-     * and returns its next repeat copy if it repeats.
+     * and returns its next repeat copy if it repeats (none without $repeat).
      */
-    public function complete(Task $task, User $user, ?float $score = null, bool $lookUp = true): ?Task
+    public function complete(Task $task, User $user, ?float $score = null, bool $lookUp = true, bool $repeat = true): ?Task
     {
         $score ??= $lookUp ? $this->ranking->rank($user)->scoreOf($task->id) : null;
         $was = $task->status;
         $task->update(['status' => Task::DONE, 'completed_at' => $this->ranking->now(), 'score_at_completion' => $score]);
         $task->events()->create(['user_id' => $user->id, 'type' => 'completed', 'snapshot' => ['score' => $score, 'was' => $was]]);
 
-        return $this->repeatNext($task, $user);
+        return $repeat ? $this->repeatNext($task, $user) : null;
     }
 
     /**
