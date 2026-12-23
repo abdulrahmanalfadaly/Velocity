@@ -175,7 +175,7 @@ class PlannerApiController extends ApiController
         $user = $request->user();
         $this->own($event, $user);
         $request->merge(array_merge($event->formValues($user->timezone), $request->all()));
-        $event->update(EventController::fields($request, $user));
+        EventController::change($event, EventController::fields($request, $user), $user);
 
         return $this->ok($this->eventRecord($event->fresh(), $user->timezone));
     }

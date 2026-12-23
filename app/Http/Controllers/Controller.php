@@ -8,10 +8,10 @@ use Illuminate\Database\Eloquent\Model;
 
 abstract class Controller
 {
-    /** Every record belongs to one user: anyone else gets a 404, never a hint it exists. */
-    protected function own(Model $model, User $user, string $key = 'user_id'): Model
+    /** Every record belongs to one user: anyone else gets a 404, never a hint it exists. So does one whose project or task was deleted (null). */
+    protected function own(?Model $model, User $user, string $key = 'user_id'): Model
     {
-        abort_unless((int) $model->getAttribute($key) === (int) $user->id, 404);
+        abort_unless($model && (int) $model->getAttribute($key) === (int) $user->id, 404);
 
         return $model;
     }

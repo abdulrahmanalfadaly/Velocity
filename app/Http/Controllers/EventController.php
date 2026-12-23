@@ -62,9 +62,26 @@ class EventController extends Controller
         $user = $request->user();
         $this->own($event, $user);
         $before = $event->formValues($user->timezone);
-        $event->update($this->fields($request, $user));
+        self::change($event, $this->fields($request, $user), $user);
 
         return back()->with('toast', 'Event saved'.$this->overlaps($user, $event))->with('undo', $this->undo('patch-event', $event->id, $before));
+    }
+
+    /**
+     * Saves the dialog's fields. A weekly event moved to another weekday takes its removed and
+     * cancelled weeks along, so they don't come back on the new day (dragging does the same).
+     */
+    public static function change(Event $event, array $fields, User $user): void
+    {
+        $day = fn (CarbonImmutable $at) => $at->timezone($user->timezone)->dayOfWeekIso;
+        $days = $event->repeat_weekly && $fields['repeat_weekly'] ? $day($fields['starts_at']) - $day($event->starts_at) : 0;
+        $event->update($fields + ($days ? ['skipped' => self::shift($event->skipped, $days), 'cancelled' => self::shift($event->cancelled, $days)] : []));
+    }
+
+    /** Dates moved by a number of days. */
+    private static function shift(?array $dates, int $days): ?array
+    {
+        return $dates ? array_map(fn ($x) => CarbonImmutable::parse($x)->addDays($days)->toDateString(), $dates) : $dates;
     }
 
     /** Remove the whole event, or (for a weekly one) only the week of `date`. */
@@ -188,8 +205,8 @@ class EventController extends Controller
             throw ValidationException::withMessages(['date' => 'An all-day event is changed in its dialog.']);
         }
         $d = $request->validate([
-            'occurrence' => ['required', 'date_format:Y-m-d'],
-            'date' => ['required', 'date_format:Y-m-d'],
+            'occurrence' => ['required', 'date_format:Y-m-d', 'after:1970-01-01', 'before:2100-01-01'],
+            'date' => ['required', 'date_format:Y-m-d', 'after:1970-01-01', 'before:2100-01-01'],
             'start' => ['required', 'date_format:H:i'],
             'minutes' => ['required', 'integer', 'min:5', 'max:1440'],
             'scope' => ['nullable', Rule::in(['one', 'all'])],
@@ -213,14 +230,13 @@ class EventController extends Controller
 
         // The whole event (every week of a weekly one) moves by the same number of days, to the new time.
         $days = (int) round(CarbonImmutable::parse($d['occurrence'], $tz)->diffInDays($newStart->startOfDay(), false));
-        $shift = fn (?array $dates) => $dates ? array_map(fn ($x) => CarbonImmutable::parse($x)->addDays($days)->toDateString(), $dates) : $dates;
         $start = $was->addDays($days)->setTime($newStart->hour, $newStart->minute);
         $event->update([
             'starts_at' => $start->utc(),
             'ends_at' => $start->addMinutes($d['minutes'])->utc(),
             'repeat_until' => $event->repeat_until?->addDays($days),
-            'skipped' => $shift($event->skipped),
-            'cancelled' => $shift($event->cancelled),
+            'skipped' => self::shift($event->skipped, $days),
+            'cancelled' => self::shift($event->cancelled, $days),
         ]);
         $back = ['occurrence' => $d['date'], 'date' => $d['occurrence'], 'start' => $was->format('H:i'), 'minutes' => $wasMinutes, 'scope' => 'all', 'anyway' => true];
         $verb = $days === 0 && $start->format('H:i') === $was->format('H:i') ? 'Changed' : 'Moved';

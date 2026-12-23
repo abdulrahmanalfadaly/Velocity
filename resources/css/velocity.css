@@ -5720,7 +5720,7 @@ a.tl-block:hover {
 .gm-empty {
     position: absolute;
     left: 50%;
-    top: 58%;
+    top: 74%; /* under the picture in the middle */
     transform: translate(-50%, -50%);
     z-index: 5;
     display: grid;
@@ -13647,5 +13647,55 @@ a.vt-lane-t:hover {
 @media (max-width: 560px) {
     .rv-fu {
         grid-template-columns: minmax(0, 1fr);
+    }
+}
+/* Phones: names and buttons keep their room. */
+.hb-month .hb-week-name {
+    min-width: 132px;
+}
+@media (max-width: 720px) {
+    .vc-labels.is-many span:nth-last-child(even) {
+        visibility: hidden;
+    }
+    .note-status {
+        flex: 0 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .pp-row-btn:has(.pp-next + .pp-next) {
+        flex-wrap: wrap;
+        row-gap: 4px;
+    }
+    .pp-row-btn:has(.pp-next + .pp-next) .pp-row-main {
+        flex-basis: calc(100% - 56px);
+    }
+    .pp-row-main:has(+ .pp-next + .pp-next) + .pp-next {
+        max-width: 60%;
+        margin-left: 48px;
+    }
+    .page-head:has(.pp-days) {
+        flex-wrap: wrap;
+        row-gap: 10px;
+    }
+    .page-head:has(.pp-days) > div:first-child {
+        display: contents;
+    }
+    .page-head:has(.pp-days) .h1 {
+        flex: 1 1 0;
+        min-width: 0;
+    }
+    .pp-days {
+        order: 3;
+        margin: 0;
+    }
+    .pp-days button {
+        white-space: nowrap;
+    }
+    .gm-tools > .pop-wrap {
+        display: flex;
+        flex: none;
+        gap: 4px;
     }
 }

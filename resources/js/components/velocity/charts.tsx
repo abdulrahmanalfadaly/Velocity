@@ -54,7 +54,7 @@ export function BarChart({
                     </span>
                 ))}
             </div>
-            <div className={`vc-labels${dense ? ' is-dense' : ''}`} aria-hidden="true">
+            <div className={`vc-labels${dense ? ' is-dense' : bars.length > 7 ? ' is-many' : ''}`} aria-hidden="true">
                 {bars.map((b, i) => (
                     <span key={b.key} className={b.now ? 'is-now' : undefined}>
                         {!dense || i % 7 === 0 || b.now ? b.label : ''}

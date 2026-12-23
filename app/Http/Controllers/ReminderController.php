@@ -136,8 +136,14 @@ class ReminderController extends Controller
             ->whereHas('person', fn ($p) => $p->where('user_id', $user->id)->whereNull('archived_at')->whereNull('deleted_at'))
             ->with('person')->get()
             ->map(function (PersonDate $d) use ($today, $now, $tz) {
-                $next = $d->next($today);
-                if (! $next || ($d->snoozed_until && $now < $d->snoozed_until)) {
+                if ($d->snoozed_until && $now < $d->snoozed_until) {
+                    return null;
+                }
+                // Snoozed on the day itself: it is still about that day, not the next time round (for two weeks, as follow-ups).
+                $snoozed = $d->snoozed_until ? $d->next($d->snoozed_until->timezone($tz)->startOfDay()->subDay()) : null;
+                $snoozed = $snoozed && $snoozed >= $today->subDays(14) ? $snoozed : null;
+                $next = $snoozed ?? $d->next($today);
+                if (! $next) {
                     return null;
                 }
                 $keys = [];
@@ -150,7 +156,7 @@ class ReminderController extends Controller
                 }
 
                 // A snooze that has run out shows it again, even with nothing new.
-                return $keys || $d->snoozed_until ? ['d' => $d, 'next' => $next, 'keys' => $keys] : null;
+                return $keys || $snoozed ? ['d' => $d, 'next' => $next, 'keys' => $keys] : null;
             })
             ->filter()->take(20)->values();
     }

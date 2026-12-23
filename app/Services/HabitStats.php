@@ -262,6 +262,10 @@ class HabitStats
 
     private function dayStreak(): int
     {
+        // Over the limit, or it happened: the streak ends right away, not only once the day is over.
+        if ($this->habit->less() && $this->state($this->today) === 'missed') {
+            return 0;
+        }
         $n = 0;
         // Today adds once done; a limit or avoid day only once it's over.
         $day = ! $this->habit->less() && $this->done($this->today->toDateString()) ? $this->today : $this->today->subDay();

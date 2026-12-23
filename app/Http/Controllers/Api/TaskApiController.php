@@ -167,7 +167,7 @@ class TaskApiController extends ApiController
         $user = $request->user();
         $this->own($task, $user);
         $status = $request->validate(['status' => ['sometimes', Rule::in(Task::OPEN)]])['status'] ?? null;
-        if ($task->status === Task::DONE) {
+        if (in_array($task->status, Task::FINISHED, true)) {
             $this->actions->reopen($task, $user, $status);
         }
 

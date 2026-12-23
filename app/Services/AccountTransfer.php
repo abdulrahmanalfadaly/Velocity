@@ -354,10 +354,13 @@ class AccountTransfer
                 $x[2],
             ), $url);
 
-            return preg_replace_callback('~([?&]|&amp;)(task|note|person|habit)=(\d+)~', fn ($x) => $x[1].$x[2].'='.$swap(
+            $url = preg_replace_callback('~([?&]|&amp;)(task|note|person|habit)=(\d+)~', fn ($x) => $x[1].$x[2].'='.$swap(
                 ['task' => 'tasks', 'note' => 'notes', 'person' => 'people', 'habit' => 'habits'][$x[2]],
                 $x[3],
             ), $url);
+
+            // The Goals map: "focus=g12" is a goal, "focus=p3" a project.
+            return preg_replace_callback('~([?&]|&amp;)focus=([gp])(\d+)~', fn ($x) => $x[1].'focus='.$x[2].$swap(['g' => 'goals', 'p' => 'projects'][$x[2]], $x[3]), $url);
         };
 
         return preg_replace_callback('~\b(src|href)="(/[^"]*)"|"(src|href)"(\s*:\s*)"((?:\\\\)?/[^"]*)"~', function ($m) use ($fix) {

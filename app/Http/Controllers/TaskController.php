@@ -527,9 +527,11 @@ class TaskController extends Controller
             case 'move':
                 $projectId = $data['project_id'] ?? null;
                 foreach ($tasks as $t) {
-                    $before[$t->id] = ['project_id' => $t->project_id];
-                    $t->update(['project_id' => $projectId]);
-                    $this->history($t, $user, $before[$t->id], ['project_id' => $projectId]);
+                    // In a project a task takes the project's goal: its own one goes, as in the panel.
+                    $goalId = $projectId ? null : $t->goal_id;
+                    $before[$t->id] = ['project_id' => $t->project_id, 'goal_id' => $t->goal_id];
+                    $t->update(['project_id' => $projectId, 'goal_id' => $goalId]);
+                    $this->history($t, $user, ['project_id' => $before[$t->id]['project_id']], ['project_id' => $projectId]);
                 }
                 $toast = "Moved {$n} {$noun}";
                 break;
@@ -588,6 +590,7 @@ class TaskController extends Controller
             'before.*.reason' => ['nullable', 'string', 'max:300'],
             'before.*.archived' => ['sometimes', 'boolean'],
             'before.*.project_id' => ['nullable', 'integer', Rule::exists('projects', 'id')->where('user_id', $user->id)],
+            'before.*.goal_id' => ['nullable', 'integer', Rule::exists('goals', 'id')->where('user_id', $user->id)],
             'before.*.due_at' => ['nullable', 'date'],
             'before.*.repeat_day' => ['nullable', 'integer', 'between:1,31'],
             'before.*.importance' => ['sometimes', 'integer', 'between:1,5'],
@@ -618,7 +621,7 @@ class TaskController extends Controller
             } elseif ($data['action'] === 'unarchive' && ! $t->archived_at && in_array($t->status, Task::FINISHED, true)) {
                 $this->actions->archive($t, $user);
             } elseif (in_array($data['action'], ['move', 'due', 'importance', 'urgency', 'follow_up'], true) && isset($data['before'][$t->id])) {
-                $t->update(array_intersect_key($data['before'][$t->id], ['project_id' => 1, 'due_at' => 1, 'repeat_day' => 1, 'importance' => 1, 'urgency' => 1, 'follow_up_on' => 1]));
+                $t->update(array_intersect_key($data['before'][$t->id], ['project_id' => 1, 'goal_id' => 1, 'due_at' => 1, 'repeat_day' => 1, 'importance' => 1, 'urgency' => 1, 'follow_up_on' => 1]));
                 // The due date it was moved to is taken back: Review no longer counts it as postponed.
                 $moved = $data['action'] === 'due' ? $t->events()->where('type', 'updated')->first() : null;
                 if ($moved && array_key_exists('due_at', $moved->snapshot['after'] ?? [])) {

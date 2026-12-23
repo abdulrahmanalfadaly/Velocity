@@ -52,7 +52,7 @@ const followWhen = (f: FollowUpReminder) =>
         .join(' · ');
 
 const when = (d: DateReminder) =>
-    `${d.days === 0 ? 'Today' : d.days === 1 ? 'Tomorrow' : `In ${d.days} days`}${d.turns ? ` · turns ${d.turns}` : ''}`;
+    `${d.days === 0 ? 'Today' : d.days === 1 ? 'Tomorrow' : d.days === -1 ? 'Yesterday' : d.days < 0 ? `${-d.days} days ago` : `In ${d.days} days`}${d.turns ? ` · turns ${d.turns}` : ''}`;
 const EVERY = 30_000;
 const keep = { preserveScroll: true, preserveState: true };
 

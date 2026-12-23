@@ -234,7 +234,7 @@ class TaskActions
     {
         $score ??= $lookUp ? $this->ranking->rank($user)->scoreOf($task->id) : null;
         $was = $task->status;
-        $task->update(['status' => Task::DONE, 'completed_at' => $this->ranking->now(), 'score_at_completion' => $score]);
+        $task->update(['status' => Task::DONE, 'completed_at' => $this->ranking->now(), 'score_at_completion' => $score, 'cancelled_at' => null, 'cancel_reason' => null]);
         $task->events()->create(['user_id' => $user->id, 'type' => 'completed', 'snapshot' => ['score' => $score, 'was' => $was]]);
 
         return $repeat ? $this->repeatNext($task, $user) : null;
@@ -278,11 +278,12 @@ class TaskActions
         // Back to what it was before it was ticked off or cancelled (Doing, Waiting …), or To do, unless a status
         // is asked for (a card dropped from "Done today" onto another column of the board).
         $was = $status ?? $task->events()->whereIn('type', ['completed', 'cancelled'])->first()?->snapshot['was'] ?? Task::TODO;
+        $finished = $task->only(['completed_at', 'score_at_completion', 'cancelled_at']);
         $task->update([
             'status' => in_array($was, Task::OPEN, true) ? $was : Task::TODO, 'completed_at' => null, 'score_at_completion' => null,
             'cancelled_at' => null, 'cancel_reason' => null, 'archived_at' => null,
         ]);
-        $task->events()->create(['user_id' => $user->id, 'type' => 'reopened']);
+        $task->events()->create(['user_id' => $user->id, 'type' => 'reopened', 'snapshot' => ['finished' => $finished]]);
         // Undoing "done" on a repeating task takes back the copy it created, if that copy is still open.
         $next = $task->nextRepeat()->open()->first();
         if ($next) {
@@ -294,12 +295,17 @@ class TaskActions
     /**
      * Marks what Undo just did: its own entry in the task's history ($made) and the entry it
      * took back (the newest of $reversed). Review's "What changed" leaves both out.
+     * Taking back "opened again" also puts back when it was finished, and its score then.
      */
     public function undid(Task $task, string $made, array $reversed): void
     {
         $flag = fn (?TaskEvent $e, string $key) => $e?->update(['snapshot' => [...($e->snapshot ?? []), $key => true]]);
         $flag($task->events()->where('type', $made)->first(), 'undo');
-        $flag($task->events()->whereIn('type', $reversed)->first(), 'undone');
+        $taken = $task->events()->whereIn('type', $reversed)->first();
+        $flag($taken, 'undone');
+        if ($taken?->type === 'reopened' && isset($taken->snapshot['finished'])) {
+            $task->update($taken->snapshot['finished']);
+        }
     }
 
     /**

@@ -196,11 +196,11 @@ class NoteController extends Controller
         $toast = match (true) {
             array_key_exists('project_ids', $old) && $old['project_ids'] !== $note->projectIds() => match (count($note->projectIds())) {
                 0 => 'Taken out of its projects',
-                1 => "In {$note->project->name}",
+                1 => 'In '.($note->project?->name ?? 'a deleted project'),
                 default => 'In '.count($note->projectIds()).' projects',
             },
-            array_key_exists('project_id', $data) && $note->wasChanged('project_id') => $note->project_id ? "Moved to {$note->project->name}" : 'Taken out of the project',
-            array_key_exists('area_id', $data) && $note->wasChanged('area_id') => $note->area_id ? "Moved to {$note->area->name}" : 'Taken out of the area',
+            array_key_exists('project_id', $data) && $note->wasChanged('project_id') => $note->project_id ? 'Moved to '.($note->project?->name ?? 'a deleted project') : 'Taken out of the project',
+            array_key_exists('area_id', $data) && $note->wasChanged('area_id') => $note->area_id ? 'Moved to '.($note->area?->name ?? 'a removed area') : 'Taken out of the area',
             default => null,
         };
 
