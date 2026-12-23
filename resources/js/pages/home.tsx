@@ -3,6 +3,7 @@ import { type FollowUpCard, FollowUpsCard } from '@/components/velocity/follow-u
 import { Streak, habitSub } from '@/components/velocity/habit-parts';
 import { Icon } from '@/components/velocity/icon';
 import type { PlanBlock } from '@/components/velocity/planner-parts';
+import { Ribbon } from '@/components/velocity/ribbon';
 import { Select } from '@/components/velocity/select';
 import { HabitButton } from '@/components/velocity/ui';
 import VelocityShell from '@/layouts/velocity-shell';
@@ -95,6 +96,7 @@ export default function Home() {
         <VelocityShell title="Home" section="home">
             <div className="main-inner">
                 <header className="page-head">
+                    <Ribbon />
                     <div>
                         <p className="eyebrow">{clock.today()}</p>
                         <h1 className="h-display">

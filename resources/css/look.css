@@ -1,0 +1,432 @@
+/*
+ * Personal mode's look (Dec 2026): navy, flat gold, Mona Sans, squarer shapes, a drawn ribbon on Home.
+ * It sits on top of velocity.css and only changes how things look. FYP mode is frozen, so everything here
+ * stops when an FYP page is open: `:has(.app.fyp)`. The scope is in :where(), so each rule weighs the same
+ * as the one it replaces in velocity.css and states such as is-on keep working.
+ *
+ * Gold (--violet, the accent's old name) = what matters now. Blue (--violet-ink, --violet-soft) = links and picks.
+ * A chosen wallpaper replaces the navy ground and the ribbon, and every card keeps the see-through and blur
+ * set in Settings → Appearance.
+ */
+
+@font-face {
+    font-family: 'Mona Sans';
+    src: url('../fonts/mona-sans.woff2') format('woff2');
+    font-weight: 200 900;
+    font-stretch: 75% 125%;
+    font-display: swap;
+}
+
+/* ---------- colours ---------- */
+
+:root:not(:has(.app.fyp)) {
+    --font: 'Mona Sans', 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, Roboto, 'Helvetica Neue', Arial, sans-serif;
+    --font-display: var(--font);
+
+    --bg: #edf0f6;
+    --bg-side: #e4e8f1;
+    --surface: #fbfcfe;
+    --surface-2: #f4f6fa;
+    --surface-3: #e4e8f1;
+    --hover: rgba(15, 25, 60, 0.05);
+    --press: rgba(15, 25, 60, 0.09);
+    --selected: #e3eaf7;
+    --line: rgba(18, 30, 70, 0.13);
+    --line-strong: rgba(18, 30, 70, 0.25);
+    --text: #0f1730;
+    --text-2: #3c4560;
+    --text-3: #58617c;
+    --faint: #7c849b;
+
+    --violet: #dd9f3d;
+    --violet-hover: #cf902c;
+    --violet-ink: #1d56ad;
+    --violet-soft: #dde8f8;
+    --violet-ring: rgba(29, 86, 173, 0.45);
+    --on-accent: #1a1405;
+    --gold-ink: #8f5c08;
+    --gold-big: #b3730c;
+
+    --critical: #c93a38;
+    --critical-ink: #a82824;
+    --critical-soft: #fae3e1;
+
+    --track: #d9dfea;
+    --scrim: rgba(10, 16, 38, 0.42);
+    --task-card-rgb: 251 252 254;
+    --wall-veil: rgba(237, 240, 246, 0.7);
+    --map-bg: #e8ecf4;
+    --map-dot: rgba(18, 30, 70, 0.1);
+    --loading: #dd9f3d;
+
+    --ribbon-gold: #c98d2c;
+    --ribbon-blue: #3f7fd2;
+    --ribbon-violet: #7a66c9;
+
+    --r-xl: 12px;
+    --r-lg: 8px;
+    --r: 8px;
+    --r-sm: 6px;
+    --r-xs: 4px;
+    --radius: 0.5rem;
+
+    --sh-xs: none;
+    --sh-sm: none;
+    --sh-md: 0 2px 4px rgba(12, 20, 50, 0.05), 0 10px 28px rgba(12, 20, 50, 0.12);
+    --sh-lg: 0 12px 24px rgba(12, 20, 50, 0.1), 0 32px 64px rgba(12, 20, 50, 0.2);
+}
+
+/* The dark colours; the menu wears them in the light theme too. */
+:root.dark:not(:has(.app.fyp)),
+:root:not(:has(.app.fyp)) :is(.sidebar, .drawer, .sbar-rail) {
+    --bg: #0f1529;
+    --bg-side: #0b1123;
+    --surface: #172039;
+    --surface-2: #131b32;
+    --surface-3: #222d4b;
+    --hover: rgba(190, 205, 255, 0.07);
+    --press: rgba(190, 205, 255, 0.11);
+    --selected: #232c47;
+    --line: rgba(180, 196, 240, 0.13);
+    --line-strong: rgba(180, 196, 240, 0.27);
+    --text: #f1ede4;
+    --text-2: #cdd0dc;
+    --text-3: #a0a7bf;
+    --faint: #7c849f;
+
+    --violet: #e2ab55;
+    --violet-hover: #edbb6c;
+    --violet-ink: #8dbcf5;
+    --violet-soft: rgba(96, 152, 232, 0.17);
+    --violet-ring: rgba(141, 188, 245, 0.5);
+    --on-accent: #1a1405;
+    --gold-ink: #efbd6b;
+    --gold-big: #efbd6b;
+
+    --critical: #e4605c;
+    --critical-ink: #ff948c;
+    --critical-soft: rgba(228, 96, 92, 0.16);
+
+    --track: #2a3553;
+    --scrim: rgba(4, 7, 18, 0.62);
+    --task-card-rgb: 23 32 57;
+    --wall-veil: rgba(15, 21, 41, 0.62);
+    --map-bg: #0c1224;
+    --map-dot: rgba(180, 196, 240, 0.1);
+    --loading: #e2ab55;
+
+    --ribbon-gold: #e2ab55;
+    --ribbon-blue: #4f93e6;
+    --ribbon-violet: #8069d6;
+
+    --sh-md: 0 2px 4px rgba(2, 4, 12, 0.3), 0 10px 28px rgba(2, 4, 12, 0.45);
+    --sh-lg: 0 12px 24px rgba(2, 4, 12, 0.4), 0 32px 64px rgba(2, 4, 12, 0.6);
+}
+:root:not(.dark, :has(.app.fyp)) :is(.sidebar, .drawer, .sbar-rail) {
+    --bg-side: #111936;
+    --surface: #1c2647;
+    --surface-2: #18213f;
+    --surface-3: #2a3559;
+    color-scheme: dark;
+}
+
+/* Mona Sans draws its fixed-width digits with a slashed zero; the plain ones read better. Timers keep them, so they don't jump. */
+:root:not(:has(.app.fyp)) * {
+    font-variant-numeric: normal;
+}
+:root:not(:has(.app.fyp)) .focus-time {
+    font-variant-numeric: tabular-nums;
+}
+
+/* A deeper gold, so the browser keeps a slider's track light in the light theme. */
+:root:not(:has(.app.fyp)) :is(input[type='range'], input[type='checkbox'], input[type='radio']) {
+    accent-color: var(--gold-big);
+}
+
+:where(:root:not(:has(.app.fyp))) {
+    & body {
+        font-family: var(--font);
+    }
+
+    /* ---------- the menu ---------- */
+
+    & .sidebar,
+    & .drawer {
+        color: var(--text);
+    }
+    & :is(.sidebar, .drawer) .logo-ink {
+        fill: var(--text);
+    }
+    & .logo-ink .logo-blue {
+        fill: #1d81fb;
+    }
+    & :is(.sidebar, .drawer) .logo-ink .logo-blue {
+        fill: #4a9bff;
+    }
+    & .sbar-sec.is-active {
+        background: none;
+        box-shadow: none;
+        color: var(--gold-ink);
+    }
+    & .sbar-sec.is-active .ic {
+        color: var(--gold-ink);
+    }
+    & .sb-new {
+        background: var(--violet);
+        color: var(--on-accent);
+    }
+    & .sb-new:hover {
+        background: var(--violet-hover);
+    }
+    & .avatar {
+        border-radius: 6px;
+        background: var(--surface-3);
+        color: var(--gold-ink);
+    }
+    & .avatar-btn {
+        border-radius: 6px;
+    }
+
+    /* ---------- type ---------- */
+
+    & :is(.h-display, .h1, .hero-title, .card-title, .hero-score b, .pg-day b, .auth-title) {
+        font-stretch: 112%;
+    }
+    & .h-display {
+        font-size: 32px;
+        font-weight: 620;
+        letter-spacing: -0.012em;
+    }
+    & .h1 {
+        font-weight: 640;
+        letter-spacing: -0.012em;
+    }
+    & .hero-title {
+        font-size: 27px;
+        font-weight: 620;
+        letter-spacing: -0.012em;
+    }
+    & .hero-score b {
+        font-size: 38px;
+        font-weight: 600;
+        letter-spacing: 0;
+        color: var(--gold-big);
+    }
+    & .card-title {
+        font-weight: 640;
+    }
+    & .home-grid .card-title > .ic {
+        display: none;
+    }
+    & .score-num {
+        font-weight: 600;
+    }
+    & .rank-list.is-ranked > .row:first-child:not(.is-done) :is(.score-num, .rank) {
+        color: var(--gold-ink);
+    }
+
+    /* ---------- shapes ---------- */
+
+    & :is(.btn, .icon-btn, .nav-item, .nav-area-link, .sbar-sec, .sbar-me, .layout-seg, .seg, .mcal-day, .pg-day b, .chip-btn, .start-focus-len) {
+        border-radius: 6px;
+    }
+    & :is(.layout-seg, .seg) :is(a, button) {
+        border-radius: 5px;
+    }
+    & .start-focus > .btn:not(:last-child) {
+        border-top-right-radius: 0;
+        border-bottom-right-radius: 0;
+    }
+    & .start-focus-len {
+        border-top-left-radius: 0;
+        border-bottom-left-radius: 0;
+    }
+    & :is(.pev, .pblock) {
+        border-radius: 4px;
+    }
+    & :is(.add-row, .pgrid-wrap, .mgrid, .mcal, .bmenu, .popover, .sel-pop, .toast, .notes-list, .notes-none, .note, .vt, .vcol) {
+        border-radius: 8px;
+    }
+    & .dialog {
+        border-radius: 10px;
+    }
+    & .btn-primary {
+        box-shadow: none;
+    }
+
+    /* Plain words where there were tinted pills. */
+    & .chip {
+        height: auto;
+        padding: 0;
+        border-radius: 0;
+        background: none;
+    }
+    & .chip.is-doing {
+        background: none;
+        color: var(--gold-ink);
+    }
+    & .chip.is-overdue {
+        background: none;
+    }
+    & .pill-label {
+        height: auto;
+        padding: 0;
+        border-radius: 0;
+        background: none;
+        color: var(--gold-ink);
+        font-size: 13.5px;
+        font-weight: 650;
+    }
+    & .rank-badge {
+        background: none;
+        color: var(--text-3);
+        font-size: 14px;
+    }
+    & .filter {
+        border-radius: 6px;
+        border-color: transparent;
+        padding: 0 10px;
+    }
+    & .filter:is([aria-pressed='true'], [aria-current='page']) {
+        background: var(--surface-3);
+        border-color: transparent;
+        color: var(--text);
+    }
+
+    /* ---------- on gold, ink is dark ---------- */
+
+    & :is(.check.is-done, .habit-btn.is-done, .pick.is-on, .tab-add, .mn-tag, .btn-primary + .start-focus-len) {
+        color: var(--on-accent);
+    }
+    & :is(.mn-task, .go-row).is-next .rank-badge {
+        background: var(--violet);
+        color: var(--on-accent);
+    }
+    & .vt-stop.is-first .vt-dot {
+        color: var(--on-accent);
+    }
+    & .btn-primary + .start-focus-len {
+        border-left-color: rgba(26, 20, 5, 0.25);
+    }
+    & .btn-primary kbd {
+        background: rgba(26, 20, 5, 0.1);
+        border-color: rgba(26, 20, 5, 0.2);
+        color: var(--on-accent);
+    }
+    & .tab-add {
+        box-shadow: none;
+    }
+
+    /* ---------- cards: tone, not outlines ---------- */
+
+    & .app .main .card {
+        border-color: transparent;
+    }
+    & .auth .card {
+        border-color: var(--line);
+    }
+
+    /* On the default ground, Home's right column and the task list sit straight on the page under a rule.
+       On a wallpaper they stay cards, so the text keeps its backing. */
+    & .app:not([data-wall]) .home-grid > .col:last-child > .card,
+    & .app:not([data-wall]) .main :not(.cards-preview) > .rank-list {
+        background: none;
+        border: 0;
+        border-top: 1px solid var(--line-strong);
+        border-radius: 0;
+    }
+
+    /* ---------- planner ---------- */
+
+    & :is(.pg-day.is-today, .tl-now span) {
+        color: var(--gold-ink);
+    }
+    & .pg-col.is-today {
+        background: color-mix(in srgb, var(--violet-ink) 6%, transparent);
+    }
+    & .pg-now {
+        box-shadow: none;
+    }
+
+    /* Mona Sans runs wide; a narrower cut fits the tight spots. */
+    & :is(.pev, .pblock, .mg-item, .vt-card-title) {
+        font-stretch: 94%;
+    }
+    & .vt-card-meta {
+        gap: 6px;
+        font-stretch: 84%;
+    }
+
+    /* ---------- the ribbon ---------- */
+
+    & .ribbon {
+        position: absolute;
+        z-index: -1;
+        top: -30px;
+        right: calc(-40px - max(0px, (100vw - var(--sidebar-w) - 1200px) / 2)); /* out to the window's edge */
+        bottom: -22px;
+        width: min(1000px, 78%);
+        overflow: hidden;
+        pointer-events: none;
+        -webkit-mask-image: linear-gradient(90deg, transparent 8%, #000 42%);
+        mask-image: linear-gradient(90deg, transparent 8%, #000 42%);
+    }
+    & .main:has(.ribbon) {
+        overflow-x: clip;
+    }
+    & .page-head:has(> .ribbon) {
+        position: relative;
+        z-index: 0;
+    }
+    & .ribbon-art {
+        position: absolute;
+        top: 0;
+        right: 0;
+        max-width: none;
+        fill: none;
+        stroke-width: 0.9;
+    }
+    & .wall-swatch.is-none {
+        overflow: hidden;
+    }
+    & .wall-swatch .ribbon-art {
+        width: 200px;
+        height: auto;
+        stroke-width: 2.4;
+    }
+    & .wall-swatch .ic {
+        position: relative;
+    }
+    & .ribbon-art .is-gold {
+        stroke: var(--ribbon-gold);
+    }
+    & .ribbon-art .is-blue {
+        stroke: var(--ribbon-blue);
+    }
+    & .ribbon-art .is-violet {
+        stroke: var(--ribbon-violet);
+    }
+    & .app[data-wall] .ribbon {
+        display: none;
+    }
+}
+/* FYP pages never show it; phones have no room for it. */
+@media (max-width: 767px) {
+    .ribbon {
+        display: none;
+    }
+    :where(:root:not(:has(.app.fyp))) {
+        & .h-display {
+            font-size: 26px;
+        }
+        & .hero-title {
+            font-size: 23px;
+        }
+        & .hero-score b {
+            font-size: 32px;
+        }
+        & .tab.is-active {
+            color: var(--gold-ink);
+        }
+    }
+}

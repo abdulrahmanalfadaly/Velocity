@@ -1,4 +1,5 @@
 import { Icon } from '@/components/velocity/icon';
+import { RibbonArt } from '@/components/velocity/ribbon';
 import { type Appearance as Theme, useAppearance } from '@/hooks/use-appearance';
 import AppLayout from '@/layouts/app-layout';
 import SettingsLayout, { SettingsCard } from '@/layouts/settings/layout';
@@ -14,7 +15,7 @@ const THEMES: { value: Theme; icon: string; label: string }[] = [
 
 /** Gradients have a light and a dark look (in the CSS); photos sit under a soft veil so text stays easy to read. */
 const WALLPAPERS: { name: string | null; label: string; photo?: string }[] = [
-    { name: null, label: 'None' },
+    { name: null, label: 'Velocity' },
     { name: 'g-lavender', label: 'Lavender' },
     { name: 'g-mist', label: 'Mist' },
     { name: 'g-dawn', label: 'Dawn' },
@@ -62,7 +63,7 @@ export default function Appearance() {
     );
 }
 
-/** The wallpaper behind the pages: none, a gradient, a photo, or your own picture. Kept on your account. */
+/** The wallpaper behind the pages: Velocity's own (none), a gradient, a photo, or your own picture. Kept on your account. */
 function Wallpaper({ current, own }: { current: string | null; own: string | null }) {
     const file = useRef<HTMLInputElement>(null);
     const [error, setError] = useState<string | null>(null);
@@ -107,6 +108,7 @@ function Wallpaper({ current, own }: { current: string | null; own: string | nul
                                 style={w.photo ? ({ backgroundImage: `url("${w.photo}")` } as CSSProperties) : undefined}
                                 aria-hidden="true"
                             >
+                                {!w.name && <RibbonArt />}
                                 {current === w.name && <Icon name="check" className="ic-sm" />}
                             </span>
                             <span className="wall-label">{w.label}</span>
