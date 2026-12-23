@@ -555,6 +555,20 @@ kbd {
     flex: none;
     border-radius: 8px;
 }
+.logo-ink {
+    fill: #030d2c;
+}
+.dark .logo-ink {
+    fill: var(--text);
+}
+.logo-ink .logo-blue {
+    fill: #1d81fb;
+}
+.brand-logo {
+    display: block;
+    width: auto;
+    height: 32px;
+}
 .tabs {
     display: flex;
     align-items: center;
@@ -2129,9 +2143,8 @@ select.input {
     justify-self: center;
     font-size: 18px;
 }
-.auth-brand .brand-mark {
-    width: 30px;
-    height: 30px;
+.auth-brand .brand-logo {
+    height: 44px;
 }
 .auth-card {
     padding: 26px 24px 22px;

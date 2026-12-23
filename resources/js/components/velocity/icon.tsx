@@ -43,6 +43,7 @@ export function HomeIcon({ className = '' }: { className?: string }) {
     );
 }
 
+/** The first logo. Only FYP mode still shows it; everywhere else uses logo.tsx. */
 export function Logo({ className = 'brand-mark' }: { className?: string }) {
     // A unique gradient id per copy: a copy inside a hidden bar must not break the visible one.
     const id = useId().replace(/:/g, '');

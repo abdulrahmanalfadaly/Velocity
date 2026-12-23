@@ -3,7 +3,8 @@ import { UserMenuContent } from '@/components/user-menu-content';
 import { FocusDone, FocusHabit, FocusTimer } from '@/components/velocity/focus';
 import { ProjectDialog } from '@/components/velocity/forms';
 import { Pop } from '@/components/velocity/habit-parts';
-import { Icon, Logo } from '@/components/velocity/icon';
+import { Icon } from '@/components/velocity/icon';
+import { LogoFull, LogoMark } from '@/components/velocity/logo';
 import { QuickAdd } from '@/components/velocity/quick-add';
 import { Reminders } from '@/components/velocity/reminders';
 import { SearchPalette } from '@/components/velocity/search-palette';
@@ -155,8 +156,7 @@ export default function VelocityShell({ title, section, active, children, panel,
         <>
             <div className="sbar-head">
                 <Link href="/home" className="brand">
-                    <Logo />
-                    <span className="brand-name">Velocity</span>
+                    <LogoFull />
                 </Link>
                 <div className="sbar-tools">
                     <button className="gsearch" onClick={() => setOverlay('search')} aria-label="Search">
@@ -230,7 +230,7 @@ export default function VelocityShell({ title, section, active, children, panel,
                         </button>
                     ) : (
                         <>
-                            <Logo />
+                            <LogoMark />
                             <span className="topbar-title">{SECTIONS.find((s) => s.key === section)?.label ?? title}</span>
                         </>
                     )}

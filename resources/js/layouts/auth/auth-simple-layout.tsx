@@ -1,4 +1,4 @@
-import { Logo } from '@/components/velocity/icon';
+import { LogoFull } from '@/components/velocity/logo';
 import { type ReactNode } from 'react';
 
 interface AuthLayoutProps {
@@ -13,8 +13,7 @@ export default function AuthSimpleLayout({ children, title, description }: AuthL
         <main className="auth">
             <div className="auth-box">
                 <div className="brand auth-brand">
-                    <Logo />
-                    <span className="brand-name">Velocity</span>
+                    <LogoFull />
                 </div>
                 <section className="card auth-card" aria-labelledby="auth-title">
                     <h1 className="auth-title" id="auth-title">
