@@ -12,7 +12,7 @@ interface Props extends VelocityShared, Omit<MapData, 'userName'> {}
 export default function GoalsMap() {
     const { props } = usePage<Props>();
     const ref = useRef<HTMLDivElement>(null);
-    const [menu, setMenu] = useState(false);
+    const [menu, setMenu] = useState(true);
     // null = closed, 'new' = new goal, or the goal being edited.
     const [dialog, setDialog] = useState<null | 'new' | GoalValues>(null);
     const goals = useRef(props.goals);

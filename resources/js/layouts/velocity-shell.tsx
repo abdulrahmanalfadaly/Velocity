@@ -52,9 +52,8 @@ export default function VelocityShell({ title, section, active, children, panel,
     const [toast, setToast] = useToast();
     const { appearance, updateAppearance } = useAppearance();
     const user = props.auth.user;
-    // The section's side menu: a sidebar on wide screens, a drawer on phones and tablets (also on the Goals map).
+    // On a phone, a section with its own menu opens it as a drawer from the bar at the top.
     const hasMenu = section === 'tasks' || !!menu;
-    const hasSidebar = hasMenu && !hideSidebar;
     const sectionLabel = SECTIONS.find((s) => s.key === section)?.label ?? title;
     const [projectArea, setProjectArea] = useState<number | undefined>(undefined);
     const sideMenu = (autoFocus: boolean) =>
@@ -147,12 +146,60 @@ export default function VelocityShell({ title, section, active, children, panel,
             </DropdownMenuContent>
         </DropdownMenu>
     );
+    /**
+     * The left menu, the same in every section: the logo, search, add and theme, the sections, then the
+     * section's own menu (it scrolls by itself), and your profile at the bottom. A phone's drawer shows
+     * only the section's own menu.
+     */
+    const bar = (inDrawer: boolean) => (
+        <>
+            <div className="sbar-head">
+                <Link href="/home" className="brand">
+                    <Logo />
+                    <span className="brand-name">Velocity</span>
+                </Link>
+                <div className="sbar-tools">
+                    <button className="gsearch" onClick={() => setOverlay('search')} aria-label="Search">
+                        <Icon name="search" className="ic-sm" />
+                        <span>Search</span>
+                        <kbd>Ctrl K</kbd>
+                    </button>
+                    <button className="sb-new" onClick={() => setOverlay('add')} aria-label="Add something" title="Add (Ctrl Shift K)">
+                        <Icon name="plus" />
+                    </button>
+                    {themeButton}
+                </div>
+                <nav className="sbar-secs" aria-label="Sections">
+                    {SECTIONS.map((s) => sectionLink(s, `sbar-sec${s.key === 'home' ? ' is-home' : ''}`))}
+                </nav>
+            </div>
+            <div className="sbar-menu">{sideMenu(inDrawer)}</div>
+            <div className="sbar-foot">
+                {/* One chip only: it also rings when time is up. */}
+                {!inDrawer && <FocusTimer variant="chip" />}
+                {user && (
+                    <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <button className="sbar-me" aria-label={`Account: ${user.name}`}>
+                                <span className="avatar">{initials}</span>
+                                <span className="sbar-name">{user.name}</span>
+                                <Icon name="updown" className="ic-sm" />
+                            </button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent className="z-70 w-(--radix-dropdown-menu-trigger-width)" side="top" align="start">
+                            <UserMenuContent user={user as unknown as User} />
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                )}
+            </div>
+        </>
+    );
 
     return (
         <>
             <Head title={title} />
             <div
-                className={`app${hasSidebar ? '' : ' no-sidebar'}${panel ? ' has-panel' : ''}${canvas ? ' is-canvas' : ''}${props.focusSession ? ' has-focus' : ''}`}
+                className={`app has-sbar${hideSidebar ? ' no-sidebar' : ''}${panel ? ' has-panel' : ''}${canvas ? ' is-canvas' : ''}${props.focusSession ? ' has-focus' : ''}`}
                 data-wall={props.wallpaper?.name}
                 style={
                     {
@@ -168,33 +215,12 @@ export default function VelocityShell({ title, section, active, children, panel,
                 <a className="skip-link" href="#main">
                     Skip to content
                 </a>
-                <header className="gtop">
-                    {hasMenu && (
-                        <button className="icon-btn gtop-menu" onClick={() => setOverlay('drawer')} aria-label={`Open the ${sectionLabel} menu`}>
-                            <Icon name="menu" />
-                        </button>
-                    )}
-                    <Link href="/home" className="brand">
-                        <Logo />
-                        <span className="brand-name">Velocity</span>
-                    </Link>
-                    <nav className="tabs" aria-label="Sections">
-                        {SECTIONS.map((s) => sectionLink(s, 'tab-top'))}
-                    </nav>
-                    <div className="gtop-right">
-                        <button className="gsearch" onClick={() => setOverlay('search')} aria-label="Search">
-                            <Icon name="search" className="ic-sm" />
-                            <span>Search</span>
-                            <kbd>Ctrl K</kbd>
-                        </button>
-                        <button className="sb-new" onClick={() => setOverlay('add')} aria-label="Add something" title="Add (Ctrl Shift K)">
-                            <Icon name="plus" />
-                        </button>
-                        <FocusTimer variant="chip" />
-                        {themeButton}
-                        {account}
-                    </div>
-                </header>
+                {/* Tablets and small windows: a slim strip whose button slides the menu in. */}
+                <div className="sbar-rail">
+                    <button className="icon-btn" onClick={() => setOverlay('drawer')} aria-label="Open the menu" title="Menu">
+                        <Icon name="menu" />
+                    </button>
+                </div>
 
                 <header className="topbar">
                     {hasMenu ? (
@@ -216,11 +242,10 @@ export default function VelocityShell({ title, section, active, children, panel,
                     {account}
                 </header>
 
-                {hasSidebar && (
-                    <aside className="sidebar" aria-label={`${sectionLabel} menu`}>
-                        {sideMenu(false)}
-                    </aside>
-                )}
+                {/* Always here, even when hidden: the focus timer in it rings when time is up. */}
+                <aside className="sidebar" aria-label={`${sectionLabel} menu`}>
+                    {bar(false)}
+                </aside>
 
                 <main className="main" id="main" tabIndex={-1}>
                     {children}
@@ -258,7 +283,7 @@ export default function VelocityShell({ title, section, active, children, panel,
                         )}
                         {overlay === 'drawer' && (
                             <div className="drawer" role="dialog" aria-modal="true" aria-label={`${sectionLabel} menu`}>
-                                {sideMenu(true)}
+                                {bar(true)}
                             </div>
                         )}
                         {overlay === 'more' && (

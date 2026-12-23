@@ -513,7 +513,7 @@ export function mountGoalsMap(mount: HTMLElement, data: MapData, ctx: MapContext
     mount.innerHTML = `
         <div class="gm-bar">
             <button class="btn btn-ghost btn-sm gm-back" data-gm-back>${ic('arrowL', 'ic-sm')}Tasks</button>
-            <button class="icon-btn gm-menu" data-gm-side title="Show the Tasks menu" aria-label="Show the Tasks menu">${ic('menu')}</button>
+            <button class="icon-btn gm-menu" data-gm-side title="Show or hide the menu" aria-label="Show or hide the menu">${ic('menu')}</button>
             <div class="gm-title"><h1>Goals map</h1><span>${goalCount} goals · ${projectCount} projects · ${totals.total} tasks · ${totals.pct}% done</span></div>
             <div class="gm-goals" role="group" aria-label="Jump to a goal">${data.goals.map((g) => `<button class="gm-goal" data-gm-goal="g${g.id}" aria-pressed="false" style="--g:var(--goal-${g.color})"><span class="gdot">${ic(g.icon || 'target')}</span><span class="gm-goal-name">${esc(g.title)}</span><b>${tally(goalNode(g)).pct}%</b></button>`).join('')}</div>
             <div class="gm-tools">

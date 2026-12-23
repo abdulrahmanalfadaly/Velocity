@@ -59,7 +59,7 @@ const elapsedOf = (f: FocusRunning, now: number) =>
     Math.max(0, ((f.pausedAt ? new Date(f.pausedAt).getTime() : now) - new Date(f.startedAt).getTime()) / 1000 - f.pausedSeconds);
 
 /**
- * The timer: a chip in the top bar (computers) or a floating bar (phones). A plain
+ * The timer: a chip in the left menu (computers) or a floating bar (tablets and phones). A plain
  * timer keeps counting past its time; a Pomodoro stops at the end of each round and
  * shows its break, then waits for the next round.
  */
