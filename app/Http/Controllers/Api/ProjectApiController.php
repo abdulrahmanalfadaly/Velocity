@@ -94,7 +94,7 @@ class ProjectApiController extends ApiController
     public function storeGoal(Request $request): JsonResponse
     {
         $user = $request->user();
-        $request->mergeIfMissing(['color' => $user->goals()->count() % 3 + 1]);
+        $request->mergeIfMissing(['color' => $user->goals()->count() % Goal::COLOURS + 1]);
         $goal = $user->goals()->create(GoalController::fields($request) + ['position' => (int) $user->goals()->max('position') + 1]);
 
         return $this->ok(ApiPresent::goal($goal), 201);

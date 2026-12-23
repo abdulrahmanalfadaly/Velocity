@@ -3099,12 +3099,17 @@ select.input {
 
 /* ---------- goal colours ---------- */
 
-/* Rose, teal, olive: one colour per goal, checked for colour-blind readers.
-   They never reuse the four score colours, red (overdue) or violet (you). */
+/* One colour per goal: rose, teal, olive, blue, green, purple, rust, pink. Light and dark steps are mixed so
+   they stay apart for colour-blind readers, and none repeats a score colour, red (overdue) or the gold accent. */
 :root {
     --goal-1: #b8336a;
     --goal-2: #1c9fb0;
     --goal-3: #6c8a12;
+    --goal-4: #1f3a93;
+    --goal-5: #17613a;
+    --goal-6: #8652d3;
+    --goal-7: #96400f;
+    --goal-8: #dd62c8;
     --goal-0: #8d8b84;
     --map-bg: #f1f0eb;
     --map-dot: rgba(20, 20, 18, 0.085);
@@ -3113,6 +3118,11 @@ select.input {
     --goal-1: #b13c6e;
     --goal-2: #29a3ac;
     --goal-3: #859e2a;
+    --goal-4: #2d66e0;
+    --goal-5: #1b8240;
+    --goal-6: #9d78e2;
+    --goal-7: #b4550f;
+    --goal-8: #de6fd2;
     --goal-0: #85847e;
     --map-bg: #222222;
     --map-dot: rgba(255, 255, 255, 0.07);
@@ -3955,6 +3965,21 @@ select.input {
 .lnk.h3 {
     fill: var(--goal-3);
 }
+.lnk.h4 {
+    fill: var(--goal-4);
+}
+.lnk.h5 {
+    fill: var(--goal-5);
+}
+.lnk.h6 {
+    fill: var(--goal-6);
+}
+.lnk.h7 {
+    fill: var(--goal-7);
+}
+.lnk.h8 {
+    fill: var(--goal-8);
+}
 .lnk.d1 {
     fill-opacity: 0.92;
 }
@@ -3988,6 +4013,21 @@ select.input {
 .lnk-soft.h3 {
     stroke: var(--goal-3);
 }
+.lnk-soft.h4 {
+    stroke: var(--goal-4);
+}
+.lnk-soft.h5 {
+    stroke: var(--goal-5);
+}
+.lnk-soft.h6 {
+    stroke: var(--goal-6);
+}
+.lnk-soft.h7 {
+    stroke: var(--goal-7);
+}
+.lnk-soft.h8 {
+    stroke: var(--goal-8);
+}
 .gm.has-lit .lnk:not(.is-lit) {
     opacity: 0.14;
 }
@@ -4011,6 +4051,21 @@ select.input {
 }
 .lnk-also.h3 {
     stroke: var(--goal-3);
+}
+.lnk-also.h4 {
+    stroke: var(--goal-4);
+}
+.lnk-also.h5 {
+    stroke: var(--goal-5);
+}
+.lnk-also.h6 {
+    stroke: var(--goal-6);
+}
+.lnk-also.h7 {
+    stroke: var(--goal-7);
+}
+.lnk-also.h8 {
+    stroke: var(--goal-8);
 }
 .lnk-also.is-lit {
     stroke-opacity: 1;
@@ -4067,6 +4122,21 @@ select.input {
 }
 .gm-flow.h3 {
     --fc: var(--goal-3);
+}
+.gm-flow.h4 {
+    --fc: var(--goal-4);
+}
+.gm-flow.h5 {
+    --fc: var(--goal-5);
+}
+.gm-flow.h6 {
+    --fc: var(--goal-6);
+}
+.gm-flow.h7 {
+    --fc: var(--goal-7);
+}
+.gm-flow.h8 {
+    --fc: var(--goal-8);
 }
 .gm-flow circle {
     fill: var(--fc);
@@ -4130,6 +4200,21 @@ select.input {
 }
 .mn.h3 {
     --g: var(--goal-3);
+}
+.mn.h4 {
+    --g: var(--goal-4);
+}
+.mn.h5 {
+    --g: var(--goal-5);
+}
+.mn.h6 {
+    --g: var(--goal-6);
+}
+.mn.h7 {
+    --g: var(--goal-7);
+}
+.mn.h8 {
+    --g: var(--goal-8);
 }
 .mn:hover {
     border-color: color-mix(in srgb, var(--g) 50%, var(--line));
@@ -4700,6 +4785,21 @@ select.input {
 .mm.h3 {
     fill: var(--goal-3);
 }
+.mm.h4 {
+    fill: var(--goal-4);
+}
+.mm.h5 {
+    fill: var(--goal-5);
+}
+.mm.h6 {
+    fill: var(--goal-6);
+}
+.mm.h7 {
+    fill: var(--goal-7);
+}
+.mm.h8 {
+    fill: var(--goal-8);
+}
 .mm-goal {
     fill-opacity: 1;
 }
@@ -4956,6 +5056,21 @@ select.input {
 }
 .go-row.h3 {
     --g: var(--goal-3);
+}
+.go-row.h4 {
+    --g: var(--goal-4);
+}
+.go-row.h5 {
+    --g: var(--goal-5);
+}
+.go-row.h6 {
+    --g: var(--goal-6);
+}
+.go-row.h7 {
+    --g: var(--goal-7);
+}
+.go-row.h8 {
+    --g: var(--goal-8);
 }
 .go-row:hover {
     background: var(--hover);
@@ -5677,6 +5792,7 @@ a.tl-block:hover {
 .vform-swatches,
 .vform-icons {
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
     min-height: 38px;
     align-items: center;

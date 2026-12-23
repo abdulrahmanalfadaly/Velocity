@@ -17,6 +17,9 @@ class Goal extends Model
 
     public const PROGRESS = ['tasks', 'milestones', 'manual'];
 
+    /** How many goal colours there are; names in lib/velocity.ts, values (--goal-N) in velocity.css. */
+    public const COLOURS = 8;
+
     protected $fillable = ['title', 'why', 'status', 'target', 'target_date', 'progress_mode', 'progress', 'achieved_at', 'color', 'icon', 'position', 'archived_at'];
 
     protected function casts(): array

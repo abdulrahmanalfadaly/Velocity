@@ -188,6 +188,9 @@ export function dueInfo(task: Pick<BaseTask, 'dueAt'> & { days?: number | null }
     return { text: `${clock.weekday(task.dueAt)} ${clock.date(task.dueAt)}`, cls: '', long: full, late: false };
 }
 
+/** Goal colour slots 1–8, in order. Same count as Goal::COLOURS; the values are --goal-N in velocity.css. */
+export const GOAL_COLOURS = ['Rose', 'Teal', 'Olive', 'Blue', 'Green', 'Purple', 'Rust', 'Pink'];
+
 export const goalVar = (color: number | null | undefined) => (color ? `var(--goal-${color})` : 'var(--goal-0)');
 
 export type WeightSet = Record<CriterionKey, number>;

@@ -1,5 +1,5 @@
 import { useReturnFocus } from '@/hooks/use-return-focus';
-import { goalVar } from '@/lib/velocity';
+import { GOAL_COLOURS, goalVar } from '@/lib/velocity';
 import type { VelocityShared } from '@/types/velocity';
 import { router, useForm, usePage } from '@inertiajs/react';
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
@@ -245,7 +245,7 @@ const GOAL_ICONS = ['target', 'cap', 'briefcase', 'heart', 'flame', 'zap'];
 type GoalStatus = NonNullable<GoalValues['status']>;
 type GoalProgress = NonNullable<GoalValues['progressMode']>;
 
-/** New goal, or edit one (with Archive). Colour is one of the three goal colours. */
+/** New goal, or edit one (with Archive). Colour is one of GOAL_COLOURS. */
 export function GoalDialog({ goal, onClose }: { goal?: GoalValues; onClose: () => void }) {
     const form = useForm({
         title: goal?.title ?? '',
@@ -368,23 +368,22 @@ export function GoalDialog({ goal, onClose }: { goal?: GoalValues; onClose: () =
                         />
                     </Field>
                 )}
-                <div className="vform-row">
-                    <Field id="g-color" label="Colour" error={errors.color}>
-                        <div className="vform-swatches" role="radiogroup" id="g-color">
-                            {[1, 2, 3].map((c) => (
-                                <button
-                                    key={c}
-                                    type="button"
-                                    role="radio"
-                                    aria-checked={data.color === c}
-                                    aria-label={['Rose', 'Teal', 'Olive'][c - 1]}
-                                    style={{ ['--g' as string]: goalVar(c) }}
-                                    onClick={() => setData('color', c)}
-                                />
-                            ))}
-                        </div>
-                    </Field>
-                </div>
+                <Field id="g-color" label="Colour" error={errors.color}>
+                    <div className="vform-swatches" role="radiogroup" id="g-color">
+                        {GOAL_COLOURS.map((name, i) => (
+                            <button
+                                key={name}
+                                type="button"
+                                role="radio"
+                                aria-checked={data.color === i + 1}
+                                aria-label={name}
+                                title={name}
+                                style={{ ['--g' as string]: goalVar(i + 1) }}
+                                onClick={() => setData('color', i + 1)}
+                            />
+                        ))}
+                    </div>
+                </Field>
                 <Field id="g-icon" label="Icon">
                     <div className="vform-icons" role="radiogroup" id="g-icon">
                         {GOAL_ICONS.map((i) => (

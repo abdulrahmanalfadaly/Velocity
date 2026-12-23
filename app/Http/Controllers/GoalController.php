@@ -90,7 +90,7 @@ class GoalController extends Controller
             'target_date' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
             'progress_mode' => ['sometimes', Rule::in(Goal::PROGRESS)],
             'progress' => ['sometimes', 'nullable', 'integer', 'between:0,100'],
-            'color' => [...$sometimes, 'required', 'integer', 'between:1,3'],
+            'color' => [...$sometimes, 'required', 'integer', 'between:1,'.Goal::COLOURS],
             'icon' => ['sometimes', 'nullable', Rule::in(self::ICONS)],
         ], [], ['color' => 'colour', 'target_date' => 'target date']);
         // Only "by hand" keeps a number.
