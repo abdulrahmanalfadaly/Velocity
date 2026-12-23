@@ -97,8 +97,8 @@ class ReviewController extends Controller
             'nextWeek' => $next->toDateString(),
             'doneAt' => $done ? CarbonImmutable::parse($done)->toIso8601ZuluString() : null,
             'inbox' => $user->tasks()->open()->whereNull('project_id')->count(),
-            'waiting' => $user->tasks()->where('status', Task::WAITING)->orderBy('updated_at')->limit(20)->get()
-                ->map(fn (Task $t) => ['id' => $t->id, 'title' => $t->title, 'waitingFor' => $t->waiting_for, 'since' => $t->updated_at?->toIso8601ZuluString()])->values(),
+            'waiting' => $user->tasks()->where('status', Task::WAITING)->orderBy('waiting_since')->limit(20)->get()
+                ->map(fn (Task $t) => ['id' => $t->id, 'title' => $t->title, 'waitingFor' => $t->waiting_for, 'since' => $t->waiting_since?->toIso8601ZuluString()])->values(),
             'deadlines' => $user->tasks()->open()->where('due_at', '>=', $next->utc())->where('due_at', '<', $next->addWeek()->utc())->orderBy('due_at')->get()
                 ->map(fn (Task $t) => ['id' => $t->id, 'title' => $t->title, 'dueAt' => $t->due_at->toIso8601ZuluString(), 'rank' => $list->rankOf($t->id)])->values(),
             'overdue' => $user->tasks()->open()->where('due_at', '<', $this->ranking->now())->count(),
