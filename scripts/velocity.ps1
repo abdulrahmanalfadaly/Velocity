@@ -1,6 +1,6 @@
 # Velocity launcher: starts the database, the app server and the live (Vite) server,
 # opens Velocity in its own Chrome window, and stops everything it started when the last
-# Velocity window is closed. Run it through Velocity.bat (a copy sits on the Desktop).
+# Velocity window is closed. Run it through Velocity.bat (a shortcut to it sits on the Desktop).
 #
 # A small "Starting Velocity" box shows at once, so one click is enough. Clicking again
 # while it runs brings the open window to the front instead of opening another one.
@@ -23,6 +23,8 @@ Add-Type -Namespace Velocity -Name Win -MemberDefinition @'
 [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
 [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
 '@
+$branding = $true
+try { . (Join-Path $PSScriptRoot 'taskbar.ps1') } catch { $branding = $false }
 
 function Log($text) { Add-Content -Path $Log -Value "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')  $text" }
 function Listening($port) { [bool](Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue) }
@@ -57,6 +59,12 @@ function Message($text) {
 function VelocityBrowser {
     Get-CimInstance Win32_Process -Filter "Name='chrome.exe' OR Name='msedge.exe'" -ErrorAction SilentlyContinue |
         Where-Object { $_.CommandLine -and $_.CommandLine.Contains($BrowserData) -and $_.CommandLine -notmatch '--type=' }
+}
+# Velocity's own icon on the taskbar (taskbar.ps1). Only looks: a failure never stops Velocity.
+function Brand($browsers) {
+    if (-not $script:branding) { return }
+    try { BrandWindows @($browsers | ForEach-Object { $_.ProcessId }) }
+    catch { $script:branding = $false; Log "taskbar icon not set: $($_.Exception.Message)" }
 }
 # Brings a Velocity window to the front (restored if minimised). False when there is none.
 function BringForward {
@@ -203,6 +211,7 @@ try {
         $until = (Get-Date).AddSeconds(25)
         while (-not (& $drawn) -and (Get-Date) -lt $until) { Pause 300 }
     }
+    Brand (VelocityBrowser)
     CloseSplash
     Log "window opened ($([IO.Path]::GetFileName($browser)))"
 
@@ -217,7 +226,8 @@ try {
             if ($build.ExitCode -eq 0) { Log 'app built for phones' } else { Log "build failed; phones get the last build (see $State\build.err.log)" }
             $build = $null
         }
-        if (VelocityBrowser) { $gone = 0 } else { $gone++ }
+        $open = VelocityBrowser
+        if ($open) { $gone = 0; Brand $open } else { $gone++ }
     }
     Log 'window closed'
 }
