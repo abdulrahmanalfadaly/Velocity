@@ -5,6 +5,7 @@ import { type FormEvent, type ReactNode, useState } from 'react';
 import { DatePick } from './date-pick';
 import { Pop } from './habit-parts';
 import { Icon } from './icon';
+import { Select } from './select';
 
 /*
  * Follow-ups (user, 24 Nov 2026: "i really need it alot"): Home's own card, and the buttons it shares
@@ -230,12 +231,25 @@ export function MoveDay({ task, clock, label = 'Later' }: { task: Pick<FollowUpT
     );
 }
 
-/** "+": a new follow-up — what, who (your People are suggested), which day. In a task (taskId) it is linked to it. */
-export function NewFollowUp({ clock, people, after, taskId }: { clock: Clock; people: string[]; after: number; taskId?: number }) {
+/** "+": a new follow-up — what, who (your People are suggested), which day. In a task (taskId) it is linked to it; elsewhere a task can be picked from `tasks`. */
+export function NewFollowUp({
+    clock,
+    people,
+    after,
+    taskId,
+    tasks = [],
+}: {
+    clock: Clock;
+    people: string[];
+    after: number;
+    taskId?: number;
+    tasks?: { id: number; title: string }[];
+}) {
     const pop = usePop();
     const today = localToday(clock);
     const [title, setTitle] = useState('');
     const [who, setWho] = useState('');
+    const [of, setOf] = useState(''); // the picked task's id
     const [on, setOn] = useState(addDays(today, after || 3));
     const [error, setError] = useState<string | null>(null);
     const submit = (e: FormEvent) => {
@@ -243,13 +257,14 @@ export function NewFollowUp({ clock, people, after, taskId }: { clock: Clock; pe
         if (!title.trim()) return setError('Say what you are waiting on.');
         router.post(
             route('follow-ups.store'),
-            { title: title.trim(), who: who.trim() || null, on, ...(taskId ? { task_id: taskId } : {}) },
+            { title: title.trim(), who: who.trim() || null, on, task_id: taskId ?? (Number(of) || null) },
             {
                 ...keep,
                 onSuccess: () => {
                     pop.close();
                     setTitle('');
                     setWho('');
+                    setOf('');
                     setError(null);
                 },
                 onError: (errs) => setError(Object.values(errs)[0] ?? 'Could not add it.'),
@@ -308,6 +323,14 @@ export function NewFollowUp({ clock, people, after, taskId }: { clock: Clock; pe
                             ))}
                         </datalist>
                         <DatePick label="Follow up on" value={on} min={today} clearable={false} onChange={(v) => v && setOn(v)} />
+                        {tasks.length > 0 && (
+                            <Select
+                                label="For a task"
+                                value={of}
+                                onChange={setOf}
+                                options={[{ value: '', label: 'No task' }, ...tasks.map((t) => ({ value: String(t.id), label: t.title }))]}
+                            />
+                        )}
                         {error && <p className="field-error">{error}</p>}
                         <button type="submit" className="btn btn-primary btn-sm">
                             Add follow-up
@@ -319,7 +342,15 @@ export function NewFollowUp({ clock, people, after, taskId }: { clock: Clock; pe
     );
 }
 
-export type FollowUpCard = { due: FollowUpTask[]; waiting: FollowUpTask[]; soon: FollowUpTask[]; later: number; people: string[]; after: number };
+export type FollowUpCard = {
+    due: FollowUpTask[];
+    waiting: FollowUpTask[];
+    soon: FollowUpTask[];
+    later: number;
+    people: string[];
+    after: number;
+    tasks: { id: number; title: string }[];
+};
 
 /** The line under a follow-up's title: "2 days late · waiting for Dr. Lim, 9 days · followed up 2×". */
 function sub(t: FollowUpTask, today: string, withDay: boolean, clock: Clock) {
@@ -407,7 +438,7 @@ export function FollowUpsCard({ data, clock }: { data: FollowUpCard; clock: Cloc
                 </h2>
                 <div className="fu-head-end">
                     {data.due.length > 0 && <span className="card-sub">{data.due.length} today</span>}
-                    <NewFollowUp clock={clock} people={data.people} after={data.after} />
+                    <NewFollowUp clock={clock} people={data.people} after={data.after} tasks={data.tasks} />
                 </div>
             </div>
             {empty && <p className="card-empty">Nothing to follow up.</p>}

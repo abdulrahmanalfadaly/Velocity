@@ -49,6 +49,9 @@ class FollowUps
             // For "+": your People to pick "Who?" from, and the day it suggests (Settings → Tasks).
             'people' => $user->people()->whereNull('archived_at')->orderBy('name')->pluck('name'),
             'after' => (int) $user->follow_up_days,
+            // The task it can be linked to: the ranked ones in their order, then the rest by name.
+            'tasks' => $user->tasks()->open()->orderBy('title')->get(['id', 'title'])
+                ->sortBy(fn (Task $t) => $list->rankOf($t->id) ?? PHP_INT_MAX)->take(300)->map->only('id', 'title')->values(),
         ];
     }
 
