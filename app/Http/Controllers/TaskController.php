@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\FinishActions;
 use App\Actions\TaskActions;
 use App\Domain\Prioritization\TaskInput;
 use App\Models\GithubLink;
@@ -25,7 +26,7 @@ use Inertia\Response;
 
 class TaskController extends Controller
 {
-    public function __construct(private readonly RankingService $ranking, private readonly TaskActions $actions) {}
+    public function __construct(private readonly RankingService $ranking, private readonly TaskActions $actions, private readonly FinishActions $finish) {}
 
     /** Every task you can work on, in priority order. */
     public function index(Request $request, StudyLogger $log): Response
@@ -173,7 +174,7 @@ class TaskController extends Controller
             return null;
         }
         $user = $request->user();
-        $task = Task::with(['project.goal', 'goal', 'parent:id,title', 'steps', 'children', 'files', 'logs.files', 'linkedNotes.event', 'people', 'githubLinks', 'reminders', 'events' => fn ($q) => $q->limit(8)])
+        $task = Task::with(['project.goal', 'goal', 'parent:id,title', 'followUpOf:id,title', 'steps', 'children', 'followUps', 'files', 'logs.files', 'linkedNotes.event', 'people', 'githubLinks', 'reminders', 'events' => fn ($q) => $q->limit(8)])
             ->where('user_id', $user->id)->find($id);
         if (! $task) {
             return null;
@@ -188,6 +189,10 @@ class TaskController extends Controller
                 'id' => $c->id, 'title' => $c->title, 'status' => $c->status, 'dueAt' => $c->due_at?->toIso8601ZuluString(),
                 'rank' => $list->rankOf($c->id), 'score' => $list->scoreOf($c->id),
             ])->values(),
+            // Follow-ups made in it, and the task it was made in when it is one itself.
+            'followUps' => $task->followUps->map(fn ($f) => ['id' => $f->id, 'title' => $f->title, 'status' => $f->status, 'followUpOn' => $f->follow_up_on?->toDateString(), 'who' => $f->waiting_for])->values(),
+            'followUpOf' => FollowUps::of($task),
+            'followUpAfter' => (int) $user->follow_up_days,
             // The task's own files; files on a log entry show with the entry.
             'files' => $task->files->whereNull('log_id')->map(fn ($f) => $f->present())->values(),
             'logs' => $task->logs->map(fn ($l) => $l->present())->values(),
@@ -377,11 +382,8 @@ class TaskController extends Controller
     {
         $user = $request->user();
         $this->own($task, $user);
-        $stepId = $task->events()->where('type', 'promoted')->first()?->snapshot['from_step'];
-        $step = $stepId ? TaskStep::withTrashed()->find($stepId) : null;
-        abort_unless($step && $step->task && (int) $step->task->user_id === $user->id, 404);
-        $step->restore();
-        $task->forceDelete();
+        $step = $this->actions->unpromote($task, $user);
+        abort_unless($step, 404);
 
         return back()->with('toast', "“{$step->title}” is a step again");
     }
@@ -421,30 +423,25 @@ class TaskController extends Controller
         if ($task->status === Task::DONE) {
             return back();
         }
-        // Open subtasks: complete them too, or only this one (the panel asks).
-        $mode = $request->validate(['children' => ['sometimes', Rule::in(['complete', 'leave'])]])['children'] ?? null;
-        $kids = $user->fyp_mode ? collect() : $task->children()->open()->get();
-        if ($kids->isNotEmpty() && ! $mode) {
-            $n = $kids->count();
-
-            return back()->with('toast', "“{$task->title}” has {$n} open ".($n === 1 ? 'subtask' : 'subtasks').'. Open it to choose.')
-                ->with('toastOpen', route('tasks.index', ['task' => $task->id], false));
+        // Open subtasks or follow-ups: the window asks about each first (Undo of "Not done" doesn't: it only puts it back).
+        $d = $request->validate(FinishActions::rules());
+        $undoing = $request->boolean('undo');
+        if (! $undoing && empty($d['asked']) && $ask = $this->finish->ask(collect([$task]), $user, route('tasks.complete', $task, false))) {
+            return back()->with('finish', $ask);
         }
-        $list = $mode === 'complete' && $kids->isNotEmpty() ? $this->ranking->rank($user) : null;
-        $next = $this->actions->complete($task, $user);
-        if ($request->boolean('undo')) {
+        if ($undoing) {
+            $next = $this->actions->complete($task, $user);
             $this->actions->undid($task, 'completed', ['reopened']);
+            $r = null;
+        } else {
+            $r = $this->finish->finish(collect([$task]), $user, $d['close'] ?? []);
+            $next = $r['next'];
         }
-        if ($list) {
-            $kids->each(fn (Task $kid) => $this->actions->complete($kid, $user, $list->scoreOf($kid->id), false));
-            $n = $kids->count();
+        $toast = "Done: “{$task->title}”".($r ? FinishActions::also($r) : '').($next ? ' · next one '.$next->due_at->timezone($user->timezone)->format('D j M') : '');
 
-            return back()->with('toast', "Done: “{$task->title}” and {$n} ".($n === 1 ? 'subtask' : 'subtasks'))
-                ->with('undo', $this->undo('bulk-undo', 0, ['action' => 'complete', 'ids' => [$task->id, ...$kids->pluck('id')->all()], 'before' => []]));
-        }
-        $toast = "Done: “{$task->title}”".($next ? ' · next one '.$next->due_at->timezone($user->timezone)->format('D j M') : '');
-
-        return back()->with('toast', $toast)->with('undo', $this->undo('reopen', $task->id, ['undo' => true]));
+        return back()->with('toast', $toast)->with('undo', $r && ($r['closed'] || $r['kept'])
+            ? $this->undo('bulk-undo', 0, $r['undo'])
+            : $this->undo('reopen', $task->id, ['undo' => true]));
     }
 
     /** "Add subtask": a small task under this one, ranked like any other. It starts with the parent's importance, urgency and due date. */
@@ -478,7 +475,7 @@ class TaskController extends Controller
             'urgency' => ['required_if:action,urgency', 'integer', 'between:1,5'],
             'status' => ['required_if:action,status', Rule::in(Task::OPEN)],
             'follow_up_on' => ['nullable', 'date_format:Y-m-d'],
-        ]);
+        ] + FinishActions::rules());
         // Only the user's own tasks that the action fits (open ones to finish, finished ones to reopen …); the rest are quietly left out.
         $query = $user->tasks()->whereIn('id', $data['ids']);
         $tasks = (match ($data['action']) {
@@ -497,10 +494,13 @@ class TaskController extends Controller
 
         switch ($data['action']) {
             case 'complete':
-                $list = $this->ranking->rank($user); // one ranking: each task keeps the score it had at this moment
-                $tasks->each(fn (Task $t) => $this->actions->complete($t, $user, $list->scoreOf($t->id), false));
-                $toast = "{$n} {$noun} done";
-                break;
+                $ids = $tasks->pluck('id')->all();
+                if (empty($data['asked']) && $ask = $this->finish->ask($tasks, $user, route('tasks.bulk', absolute: false), ['ids' => $ids, 'action' => 'complete'])) {
+                    return back()->with('finish', $ask);
+                }
+                $r = $this->finish->finish($tasks, $user, $data['close'] ?? []);
+
+                return back()->with('toast', "{$n} {$noun} done".FinishActions::also($r))->with('undo', $this->undo('bulk-undo', 0, $r['undo']));
             case 'cancel':
                 $tasks->each(fn (Task $t) => $this->actions->cancel($t, $user));
                 $toast = "Cancelled {$n} {$noun}";
@@ -581,8 +581,12 @@ class TaskController extends Controller
     {
         $user = $request->user();
         $data = $request->validate([
-            'ids' => ['required', 'array', 'max:200'],
+            'ids' => ['required', 'array', 'max:1200'],
             'ids.*' => ['integer'],
+            'steps' => ['sometimes', 'array', 'max:1000'],
+            'steps.*' => ['integer'],
+            'made' => ['sometimes', 'array', 'max:1000'],
+            'made.*' => ['integer'],
             'action' => ['required', Rule::in(self::BULK)],
             'before' => ['nullable', 'array'],
             'before.*.status' => ['sometimes', Rule::in(Task::STATUSES)],
@@ -632,6 +636,12 @@ class TaskController extends Controller
                     // The follow-up day it had (one set by itself on starting to wait goes again).
                     + (array_key_exists('follow_up_on', $data['before'][$t->id]) ? ['follow_up_on' => $data['before'][$t->id]['follow_up_on']] : []));
             }
+        }
+
+        // Finishing with subtasks: the ones ticked with it are open again, and the ones made into tasks are subtasks again.
+        if ($data['action'] === 'complete') {
+            TaskStep::whereIn('id', $data['steps'] ?? [])->whereHas('task', fn ($q) => $q->where('user_id', $user->id))->update(['done_at' => null]);
+            $user->tasks()->whereIn('id', $data['made'] ?? [])->get()->each(fn (Task $t) => $this->actions->unpromote($t, $user));
         }
 
         return back()->with('toast', 'Undone');

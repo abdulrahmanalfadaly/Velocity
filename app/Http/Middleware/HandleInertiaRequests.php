@@ -58,6 +58,7 @@ class HandleInertiaRequests extends Middleware
                 'undo' => $request->session()->get('undo'),
                 // "Open" on a message that asks you to open something (a task with open subtasks).
                 'open' => $request->session()->get('toastOpen'),
+                'finish' => $request->session()->get('finish'),
                 'focusDone' => $request->session()->get('focusDone'),
                 'focusHabit' => $request->session()->get('focusHabit'),
             ],

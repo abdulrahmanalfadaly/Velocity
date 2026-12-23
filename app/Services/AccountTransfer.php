@@ -42,7 +42,7 @@ class AccountTransfer
         'projects' => ['own' => 'user', 'refs' => ['area_id' => 'areas', 'goal_id' => 'goals']],
         'milestones' => ['own' => ['projects', 'project_id']],
         'goal_project' => ['pivot' => ['goal_id' => 'goals', 'project_id' => 'projects']],
-        'tasks' => ['own' => 'user', 'refs' => ['project_id' => 'projects', 'goal_id' => 'goals'], 'later' => ['parent_id', 'repeated_from_id']],
+        'tasks' => ['own' => 'user', 'refs' => ['project_id' => 'projects', 'goal_id' => 'goals'], 'later' => ['parent_id', 'follow_up_of_id', 'repeated_from_id']],
         'task_steps' => ['own' => ['tasks', 'task_id']],
         'task_dependencies' => ['pivot' => ['task_id' => 'tasks', 'depends_on_id' => 'tasks']],
         'task_logs' => ['own' => 'user', 'refs' => ['task_id' => 'tasks']],

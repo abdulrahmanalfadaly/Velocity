@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\TaskActions;
 use App\Models\Task;
 use App\Models\TaskStep;
 use App\Support\Clock;
@@ -11,6 +12,8 @@ use Illuminate\Http\Request;
 /** Subtasks inside a task (stored as steps): not ranked until "Make it a task" makes one a real, ranked task. */
 class TaskStepController extends Controller
 {
+    public function __construct(private readonly TaskActions $actions) {}
+
     public function store(Request $request, Task $task): RedirectResponse
     {
         $this->own($task, $request->user());
@@ -62,19 +65,8 @@ class TaskStepController extends Controller
     public function promote(Request $request, TaskStep $step): RedirectResponse
     {
         $user = $request->user();
-        $parent = $this->taskOf($step, $request);
-        $task = $user->tasks()->create([
-            'title' => $step->title,
-            'parent_id' => $parent->id,
-            'project_id' => $parent->project_id,
-            'goal_id' => $parent->project_id ? null : $parent->goal_id,
-            'importance' => $parent->importance,
-            'urgency' => $parent->urgency,
-            'due_at' => $parent->due_at,
-            'est_hours' => 1,
-        ]);
-        $task->events()->create(['user_id' => $user->id, 'type' => 'promoted', 'snapshot' => ['from_step' => $step->id, 'parent' => $parent->id]]);
-        $step->delete();
+        $this->taskOf($step, $request);
+        $task = $this->actions->promote($step, $user);
 
         return back()->with('toast', "“{$task->title}” is now its own task")->with('undo', $this->undo('unpromote', $task->id));
     }

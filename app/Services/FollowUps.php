@@ -22,7 +22,7 @@ class FollowUps
     public static function due(User $user, CarbonImmutable $today): Collection
     {
         return $user->tasks()->open()->whereNotNull('follow_up_on')->whereDate('follow_up_on', '<=', $today->toDateString())
-            ->with('project.goal')->withCount(self::nudgeCount())->orderBy('follow_up_on')->orderBy('id')->get();
+            ->with(['project.goal', 'followUpOf:id,title'])->withCount(self::nudgeCount())->orderBy('follow_up_on')->orderBy('id')->get();
     }
 
     /**
@@ -34,7 +34,7 @@ class FollowUps
         $day = $today->toDateString();
         $soon = $today->addDays(self::SOON)->toDateString();
         $open = $user->tasks()->open()->where(fn ($q) => $q->whereNotNull('follow_up_on')->orWhere('status', Task::WAITING))
-            ->with(['project.goal', 'people:id,name'])->withCount(self::nudgeCount())->orderBy('follow_up_on')->orderBy('id')->get();
+            ->with(['project.goal', 'people:id,name', 'followUpOf:id,title'])->withCount(self::nudgeCount())->orderBy('follow_up_on')->orderBy('id')->get();
         $on = fn (Task $t) => $t->follow_up_on?->toDateString();
         $row = fn (Task $t) => self::present($t, $today, $list->rankOf($t->id));
         // Waiting on something due today or already overdue: follow up now, whatever day was set (waiting tasks aren't ranked, so nothing else shows it).
@@ -78,7 +78,14 @@ class FollowUps
             'initials' => $person ? $person->initials() : ($task->waiting_for && count(preg_split('/\s+/u', trim($task->waiting_for)) ?: []) <= 3 ? self::initials($task->waiting_for) : null),
             'personId' => $person?->id,
             'nudges' => (int) ($task->nudges ?? 0),
+            'of' => self::of($task),
         ];
+    }
+
+    /** The task it was made in, if it was made in one (and that isn't deleted). */
+    public static function of(Task $task): ?array
+    {
+        return $task->followUpOf?->only('id', 'title');
     }
 
     /** Times it was followed up (each "Followed up" is an event of its own). */

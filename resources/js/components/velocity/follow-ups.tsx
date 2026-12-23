@@ -151,6 +151,15 @@ export function FollowedUp({
                     >
                         {task.status === 'waiting' ? 'Got a reply · stop waiting' : 'Got a reply'}
                     </Item>
+                    <Item
+                        icon="issueDone"
+                        onClick={() => {
+                            pop.close();
+                            router.post(route('tasks.complete', task.id), {}, keep);
+                        }}
+                    >
+                        Mark it done
+                    </Item>
                     <div className="bmenu-sep" />
                     <Item
                         icon={copied ? 'check' : 'copy'}
@@ -221,8 +230,8 @@ export function MoveDay({ task, clock, label = 'Later' }: { task: Pick<FollowUpT
     );
 }
 
-/** "+": a new follow-up — what, who (your People are suggested), which day. */
-function NewFollowUp({ clock, people, after }: { clock: Clock; people: string[]; after: number }) {
+/** "+": a new follow-up — what, who (your People are suggested), which day. In a task (taskId) it is linked to it. */
+export function NewFollowUp({ clock, people, after, taskId }: { clock: Clock; people: string[]; after: number; taskId?: number }) {
     const pop = usePop();
     const today = localToday(clock);
     const [title, setTitle] = useState('');
@@ -234,7 +243,7 @@ function NewFollowUp({ clock, people, after }: { clock: Clock; people: string[];
         if (!title.trim()) return setError('Say what you are waiting on.');
         router.post(
             route('follow-ups.store'),
-            { title: title.trim(), who: who.trim() || null, on },
+            { title: title.trim(), who: who.trim() || null, on, ...(taskId ? { task_id: taskId } : {}) },
             {
                 ...keep,
                 onSuccess: () => {
@@ -251,13 +260,14 @@ function NewFollowUp({ clock, people, after }: { clock: Clock; people: string[];
         <>
             <button
                 type="button"
-                className="icon-btn pop-anchor"
+                className={taskId ? 'add-step fu-add pop-anchor' : 'icon-btn pop-anchor'}
                 aria-label="New follow-up"
-                title="New follow-up"
+                title={taskId ? undefined : 'New follow-up'}
                 aria-expanded={!!pop.at}
                 onClick={(e) => pop.open(e.currentTarget)}
             >
-                <Icon name="plus" />
+                <Icon name="plus" className={taskId ? 'ic-sm' : undefined} />
+                {taskId && 'New follow-up'}
             </button>
             {pop.at && (
                 <Pop
@@ -342,6 +352,12 @@ function sub(t: FollowUpTask, today: string, withDay: boolean, clock: Clock) {
     if (t.status === 'waiting') parts.push(`waiting${t.who ? ` for ${t.who}` : ''}${t.waitingDays ? `, ${days(t.waitingDays)}` : ''}`);
     else if (t.who) parts.push(`with ${t.who}`);
     if (t.nudges > 0) parts.push(`followed up ${t.nudges}×`);
+    if (t.of)
+        parts.push(
+            <Link key="of" className="fu-of" href={`/tasks?task=${t.of.id}`}>
+                {t.of.title}
+            </Link>,
+        );
     return parts.flatMap((p, i) => (i ? [' · ', p] : [p]));
 }
 

@@ -1,5 +1,6 @@
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { UserMenuContent } from '@/components/user-menu-content';
+import { FinishAsk } from '@/components/velocity/finish-ask';
 import { FocusDone, FocusHabit, FocusTimer } from '@/components/velocity/focus';
 import { ProjectDialog } from '@/components/velocity/forms';
 import { Pop } from '@/components/velocity/habit-parts';
@@ -316,6 +317,7 @@ export default function VelocityShell({ title, section, active, children, panel,
                 {overlay === 'project' && <ProjectDialog areaId={projectArea} onClose={close} />}
 
                 <Reminders clock={Clock.from(props.clock)} onOpen={openTask} />
+                <FinishAsk />
                 <FocusDone />
                 <FocusHabit />
                 <FocusTimer variant="float" />

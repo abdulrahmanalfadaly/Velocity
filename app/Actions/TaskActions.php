@@ -7,6 +7,7 @@ use App\Domain\Prioritization\Rounding;
 use App\Domain\Prioritization\TaskInput;
 use App\Models\Task;
 use App\Models\TaskEvent;
+use App\Models\TaskStep;
 use App\Models\User;
 use App\Services\FollowUps;
 use App\Services\QuickAddParser;
@@ -238,6 +239,40 @@ class TaskActions
         $task->events()->create(['user_id' => $user->id, 'type' => 'completed', 'snapshot' => ['score' => $score, 'was' => $was]]);
 
         return $repeat ? $this->repeatNext($task, $user) : null;
+    }
+
+    /** A light subtask becomes a task of its own: same project and due date as its task, its own score and rank. */
+    public function promote(TaskStep $step, User $user): Task
+    {
+        $parent = $step->task;
+        $task = $user->tasks()->create([
+            'title' => $step->title,
+            'parent_id' => $parent->id,
+            'project_id' => $parent->project_id,
+            'goal_id' => $parent->project_id ? null : $parent->goal_id,
+            'importance' => $parent->importance,
+            'urgency' => $parent->urgency,
+            'due_at' => $parent->due_at,
+            'est_hours' => 1,
+        ]);
+        $task->events()->create(['user_id' => $user->id, 'type' => 'promoted', 'snapshot' => ['from_step' => $step->id, 'parent' => $parent->id]]);
+        $step->delete();
+
+        return $task;
+    }
+
+    /** Takes promote back: the subtask returns and the task it became goes away. Null when it wasn't made from one. */
+    public function unpromote(Task $task, User $user): ?TaskStep
+    {
+        $from = $task->events()->where('type', 'promoted')->first()?->snapshot['from_step'] ?? null;
+        $step = $from ? TaskStep::withTrashed()->find($from) : null;
+        if (! $step?->task || (int) $step->task->user_id !== $user->id) {
+            return null;
+        }
+        $step->restore();
+        $task->forceDelete();
+
+        return $step;
     }
 
     /**

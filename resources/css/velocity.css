@@ -13718,6 +13718,76 @@ a.vt-lane-t:hover {
 .fu-new .btn {
     justify-self: end;
 }
+.fu-of {
+    color: var(--violet-ink);
+}
+.fu-of:hover {
+    text-decoration: underline;
+}
+/* In the task panel: a task's own follow-ups. */
+.fu-add {
+    width: 100%;
+    border: 0;
+    background: transparent;
+}
+.fu-add:hover {
+    color: var(--text);
+}
+.pt-step > .fu-acts {
+    flex: none;
+    margin-left: auto;
+}
+
+/* Finishing a task with something still open: one row each, "Keep open" or "Done". */
+.fin-list {
+    display: grid;
+    gap: 14px;
+}
+.fin-list ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.fin-task {
+    margin: 0;
+    font-size: 13.5px;
+    font-weight: 700;
+}
+.fin-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 0;
+}
+.fin-row + .fin-row {
+    border-top: 1px solid var(--line);
+}
+.fin-row > .ic {
+    flex: none;
+    color: var(--text-3);
+}
+.fin-row.is-under {
+    padding-left: 24px;
+}
+.fin-main {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+}
+.fin-title {
+    overflow-wrap: anywhere;
+    font-size: 13.5px;
+    font-weight: 600;
+    line-height: 1.35;
+}
+.fin-sub {
+    font-size: 12px;
+    color: var(--text-3);
+}
+.fin-seg {
+    flex: none;
+    margin: 0;
+}
 .fu-times {
     padding: 1px 7px;
     border-radius: 999px;

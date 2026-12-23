@@ -40,14 +40,14 @@ class PagesTest extends TestCase
         $this->getJson('/api/v1/tasks/999999')->assertStatus(401)->assertJsonStructure(['error' => ['code', 'message']]);
     }
 
-    public function test_a_task_with_open_subtasks_says_so_with_a_way_to_open_it(): void
+    public function test_a_task_with_open_subtasks_asks_before_it_is_done(): void
     {
         $this->actingAs($this->user);
         $parent = $this->user->tasks()->create(['title' => 'Report', 'importance' => 3, 'urgency' => 3, 'est_hours' => 1]);
         $this->user->tasks()->create(['title' => 'Intro', 'parent_id' => $parent->id, 'importance' => 3, 'urgency' => 3, 'est_hours' => 1]);
 
-        $this->post(route('tasks.complete', $parent))->assertSessionHas('toast', '“Report” has 1 open subtask. Open it to choose.')
-            ->assertSessionHas('toastOpen', "/tasks?task={$parent->id}");
+        $this->post(route('tasks.complete', $parent))->assertSessionMissing('toast')
+            ->assertSessionHas('finish.url', "/tasks/{$parent->id}/complete")->assertSessionHas('finish.tasks.0.items.0.title', 'Intro');
         $this->assertNotSame('done', $parent->fresh()->status);
     }
 
@@ -138,6 +138,7 @@ class PagesTest extends TestCase
     public function test_completing_and_undoing_a_task(): void
     {
         $task = Task::where('title', 'Test plan for Assignment 2')->first();
+        $task->steps()->update(['done_at' => now()]); // nothing open in it, so it doesn't ask
         $this->actingAs($this->user)->post("/tasks/{$task->id}/complete")->assertSessionHas('undo', ['action' => 'reopen', 'id' => $task->id, 'data' => ['undo' => true]]);
         $this->assertSame(Task::DONE, $task->fresh()->status);
         $this->assertSame(78.7, $task->fresh()->score_at_completion);

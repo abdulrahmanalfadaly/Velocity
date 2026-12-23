@@ -99,13 +99,13 @@ class TaskStructureTest extends TestCase
             ->count('tasks', 3)->where('selected.children.0.title', 'Intro')->where('selected.children.0.status', 'todo'));
 
         // Open subtasks: the parent asks first.
-        $this->post(route('tasks.complete', $report))->assertSessionHas('toast', '“Write the report” has 2 open subtasks. Open it to choose.');
+        $this->post(route('tasks.complete', $report))->assertSessionHas('finish.tasks.0.items', fn ($rows) => collect($rows)->pluck('title')->all() === ['Intro', 'Method']);
         $this->post(route('tasks.complete', $intro));
-        $this->post(route('tasks.complete', $report), ['children' => 'complete'])->assertSessionHas('toast', 'Done: “Write the report” and 1 subtask');
+        $this->post(route('tasks.complete', $report), ['asked' => true, 'close' => ['t'.Task::where('title', 'Method')->sole()->id]])->assertSessionHas('toast', 'Done: “Write the report” and 1 more');
         $this->assertSame([Task::DONE, Task::DONE], [$report->fresh()->status, Task::where('title', 'Method')->sole()->status]);
         $this->post(route('tasks.bulk-undo'), session('undo')['data']);
         $this->assertSame([Task::TODO, Task::TODO, Task::DONE], [$report->fresh()->status, Task::where('title', 'Method')->sole()->status, $intro->fresh()->status]);
-        $this->post(route('tasks.complete', $report), ['children' => 'leave'])->assertSessionHas('toast', 'Done: “Write the report”');
+        $this->post(route('tasks.complete', $report), ['asked' => true])->assertSessionHas('toast', 'Done: “Write the report” · 1 still open');
         $this->assertSame(Task::TODO, Task::where('title', 'Method')->sole()->status);
         $this->post(route('tasks.reopen', $report));
 

@@ -48,7 +48,7 @@ class AccountTransferTest extends TestCase
         $task = fn (string $title, array $more = []) => $u->tasks()->create($more + ['title' => $title, 'importance' => 3, 'urgency' => 3, 'est_hours' => 1, 'project_id' => $fyp->id]);
         $ch = $task('Chapter 4');
         $sec = $task('Section 4.1', ['parent_id' => $ch->id]);
-        $survey = $task('Run the survey');
+        $survey = $task('Run the survey', ['follow_up_of_id' => $ch->id]);
         $sec->dependencies()->attach($survey->id);
         $ch->steps()->create(['title' => 'Outline', 'position' => 1]);
         Storage::disk('local')->put("task-files/{$u->id}/a.pdf", 'PDF');
@@ -123,6 +123,7 @@ class AccountTransferTest extends TestCase
         $ch = Task::where('user_id', $b->id)->where('title', 'Chapter 4')->sole();
         $sec = Task::where('user_id', $b->id)->where('title', 'Section 4.1')->sole();
         $this->assertSame($ch->id, $sec->parent_id);
+        $this->assertSame($ch->id, $sec->dependencies()->sole()->follow_up_of_id);
         $this->assertSame(['Run the survey'], $sec->dependencies->pluck('title')->all());
         $this->assertSame(['Dr. Lim Wei'], $ch->people->pluck('name')->all());
         $this->assertSame('PDF', Storage::disk('local')->get($ch->files()->sole()->path));

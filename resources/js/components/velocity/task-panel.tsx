@@ -4,7 +4,7 @@ import { Link, router, usePage } from '@inertiajs/react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { DatePick } from './date-pick';
 import { StartFocus } from './focus';
-import { FollowedUp } from './follow-ups';
+import { dayLabel, FollowedUp, localToday, MoveDay, NewFollowUp } from './follow-ups';
 import { Modal } from './forms';
 import { TaskGitHub } from './github-parts';
 import { Icon } from './icon';
@@ -184,7 +184,6 @@ export function TaskPanel({
     const projectChoices = task.project && !projects.some((p) => p.id === task.project!.id) ? [...projects, task.project] : projects;
     // The last change made with an access key (Mark), newest first.
     const viaKey = task.events.find((e) => e.via);
-    const [asking, setAsking] = useState(false);
     const complete = (extra: Record<string, Value> = {}) => {
         if (busy) return; // a second click while the first is saving would undo it
         setBusy(true);
@@ -194,9 +193,8 @@ export function TaskPanel({
             onFinish: () => setBusy(false),
         });
     };
-    const openKids = task.children.filter((c) => isOpen(c.status));
-    // Subtasks made into tasks still open: ask first.
-    const toggleDone = () => (!finished && openKids.length ? setAsking(true) : complete());
+    // With open subtasks or follow-ups the server asks about each one first (finish-ask.tsx).
+    const toggleDone = () => complete();
     // Subtasks: the light ones (ticked here) and the ones made into tasks.
     const subTotal = task.steps.length + task.children.length;
     const subDone = task.steps.filter((s) => s.done).length + task.children.filter((c) => !isOpen(c.status)).length;
@@ -247,6 +245,20 @@ export function TaskPanel({
                         <Link href="/tasks?show=inbox" className="crumb" title="Open the Inbox">
                             Inbox
                         </Link>
+                    )}
+                    {task.followUpOf && (
+                        <>
+                            <Icon name="chevR" />
+                            <Link
+                                href={`?task=${task.followUpOf.id}`}
+                                preserveScroll
+                                preserveState
+                                className="crumb is-last"
+                                title={`Open “${task.followUpOf.title}”`}
+                            >
+                                {task.followUpOf.title}
+                            </Link>
+                        </>
                     )}
                     {task.parent && (
                         <>
@@ -623,6 +635,49 @@ export function TaskPanel({
                     </section>
                 )}
 
+                {(!finished || task.followUps.length > 0) && (
+                    <section className="p-section p-subtasks">
+                        <div className="p-section-head">
+                            <h3 className="p-section-title">Follow-ups</h3>
+                        </div>
+                        <ul className="steps">
+                            {task.followUps.map((f) => (
+                                <li key={f.id} className={`pt-step pt-subtask${isOpen(f.status) ? '' : ' is-done'}`}>
+                                    <Check
+                                        done={f.status === 'done'}
+                                        label={f.status === 'done' ? `Mark “${f.title}” not done` : `Mark “${f.title}” done`}
+                                        onClick={() => router.post(route(isOpen(f.status) ? 'tasks.complete' : 'tasks.reopen', f.id), {}, keep)}
+                                    />
+                                    <Link className="pt-step-title" href={`?task=${f.id}`} preserveScroll preserveState title={f.title}>
+                                        {f.title}
+                                    </Link>
+                                    {isOpen(f.status) && (
+                                        <span className="fu-acts">
+                                            {f.followUpOn && f.followUpOn <= localToday(clock) && (
+                                                <FollowedUp task={{ ...f, waitingFor: f.who }} clock={clock} />
+                                            )}
+                                            <MoveDay
+                                                task={f}
+                                                clock={clock}
+                                                label={f.followUpOn ? dayLabel(f.followUpOn, localToday(clock)) : 'Set a day'}
+                                            />
+                                        </span>
+                                    )}
+                                </li>
+                            ))}
+                        </ul>
+                        {!finished && (
+                            <NewFollowUp
+                                key={task.id}
+                                clock={clock}
+                                people={(task.peopleChoices ?? []).map((p) => p.name)}
+                                after={task.followUpAfter}
+                                taskId={task.id}
+                            />
+                        )}
+                    </section>
+                )}
+
                 <TaskFiles taskId={task.id} files={task.files} />
 
                 <PGroup id="schedule" title="Schedule" summary={scheduleSum} open={groups.schedule} onToggle={() => toggleGroup('schedule')}>
@@ -969,41 +1024,6 @@ export function TaskPanel({
                 </div>
             )}
             {cancelling && <CancelTask task={task} onClose={() => setCancelling(false)} />}
-            {asking && (
-                <Modal title={`${kids(openKids.length)} still open`} onClose={() => setAsking(false)}>
-                    <div className="vform" onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), setAsking(false))}>
-                        <p className="muted">Complete them too, or only this task?</p>
-                        <div className="vform-foot">
-                            <button type="button" className="btn btn-ghost" onClick={() => setAsking(false)}>
-                                Keep it open
-                            </button>
-                            <div className="vform-foot-right">
-                                <button
-                                    type="button"
-                                    className="btn btn-secondary"
-                                    onClick={() => {
-                                        setAsking(false);
-                                        complete({ children: 'leave' });
-                                    }}
-                                >
-                                    Only this one
-                                </button>
-                                <button
-                                    type="button"
-                                    className="btn btn-primary"
-                                    autoFocus
-                                    onClick={() => {
-                                        setAsking(false);
-                                        complete({ children: 'complete' });
-                                    }}
-                                >
-                                    Complete them too
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                </Modal>
-            )}
             {deleting && (
                 <Modal title={`Delete “${task.title}”?`} onClose={() => setDeleting(false)}>
                     <div className="vform" onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), setDeleting(false))}>

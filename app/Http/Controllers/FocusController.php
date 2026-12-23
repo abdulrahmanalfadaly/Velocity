@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\FinishActions;
 use App\Actions\FocusActions;
-use App\Actions\TaskActions;
 use App\Models\FocusSession;
 use App\Models\Task;
 use App\Models\User;
@@ -223,7 +223,7 @@ class FocusController extends Controller
     }
 
     /** "Task done" in the timer: the focus so far is kept and the task is ticked off (Undo opens it again). */
-    public function doneTask(Request $request, FocusSession $session, TaskActions $tasks): RedirectResponse
+    public function doneTask(Request $request, FocusSession $session, FinishActions $finish): RedirectResponse
     {
         $user = $request->user();
         $this->own($session, $user);
@@ -231,12 +231,18 @@ class FocusController extends Controller
         if (! $task || ! $task->isOpen()) {
             return back();
         }
+        // Open subtasks or follow-ups: the window asks about each first, and the timer keeps going meanwhile.
+        $d = $request->validate(FinishActions::rules());
+        if (empty($d['asked']) && $ask = $finish->ask(collect([$task]), $user, route('focus.done-task', $session, false))) {
+            return back()->with('finish', $ask);
+        }
         $seconds = $session->ended_at ? null : $this->actions->finish($session);
         FocusActions::leaveBreaks($user);
-        $tasks->complete($task, $user);
+        $r = $finish->finish(collect([$task]), $user, $d['close'] ?? []);
         $focused = $seconds !== null && $seconds >= self::MIN_SECONDS ? ' · focused '.self::duration($seconds) : '';
 
-        return back()->with('toast', "Done: “{$task->title}”{$focused}")->with('undo', $this->undo('reopen', $task->id, ['undo' => true]));
+        return back()->with('toast', "Done: “{$task->title}”".FinishActions::also($r).$focused)
+            ->with('undo', $r['closed'] || $r['kept'] ? $this->undo('bulk-undo', 0, $r['undo']) : $this->undo('reopen', $task->id, ['undo' => true]));
     }
 
     /** The note after a session ("What got done?"), from the stop card or the history. */

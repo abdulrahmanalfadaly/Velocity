@@ -36,7 +36,7 @@ class Task extends Model
     public const ENERGY = ['low', 'normal', 'high'];
 
     protected $fillable = [
-        'project_id', 'goal_id', 'parent_id', 'title', 'notes', 'importance', 'urgency', 'due_at', 'est_hours', 'est_guess', 'energy',
+        'project_id', 'goal_id', 'parent_id', 'follow_up_of_id', 'title', 'notes', 'importance', 'urgency', 'due_at', 'est_hours', 'est_guess', 'energy',
         'status', 'waiting_for', 'available_from', 'completed_at', 'score_at_completion',
         'repeat_unit', 'repeat_every', 'repeat_days', 'repeat_until', 'repeat_anchor', 'repeat_day', 'repeated_from_id',
         'follow_up_on', 'follow_up_reminded_on', 'waiting_since', 'cancelled_at', 'cancel_reason', 'archived_at', 'unarchived_at', 'captured_at',
@@ -92,6 +92,18 @@ class Task extends Model
     public function children(): HasMany
     {
         return $this->hasMany(Task::class, 'parent_id')->orderBy('id');
+    }
+
+    /** The task this follow-up was made in. */
+    public function followUpOf(): BelongsTo
+    {
+        return $this->belongsTo(Task::class, 'follow_up_of_id');
+    }
+
+    /** Follow-ups made in this task: tasks of their own that wait. */
+    public function followUps(): HasMany
+    {
+        return $this->hasMany(Task::class, 'follow_up_of_id')->orderBy('follow_up_on')->orderBy('id');
     }
 
     public function steps(): HasMany

@@ -45,9 +45,9 @@ class RepeatingTasksTest extends TestCase
     {
         $task = $this->task(['due_at' => $this->local('2026-11-16 07:00'), 'repeat_unit' => 'week', 'notes' => 'Legs day']);
         $task->steps()->create(['title' => 'Warm up', 'position' => 0, 'done_at' => now()]);
-        $task->steps()->create(['title' => 'Stretch', 'position' => 1]);
+        $stretch = $task->steps()->create(['title' => 'Stretch', 'position' => 1]);
 
-        $this->post(route('tasks.complete', $task))->assertSessionHas('toast', 'Done: “Gym” · next one Mon 23 Nov');
+        $this->post(route('tasks.complete', $task), ['asked' => true, 'close' => ["s{$stretch->id}"]])->assertSessionHas('toast', 'Done: “Gym” and 1 more · next one Mon 23 Nov');
 
         $this->assertSame(Task::DONE, $task->fresh()->status);
         $next = $this->copyOf($task);

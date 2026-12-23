@@ -19,7 +19,7 @@ class FollowUpController extends Controller
 {
     public function __construct(private readonly RankingService $ranking, private readonly TaskActions $actions) {}
 
-    /** POST follow-ups {title, who?, on}: a task waiting on someone, to check back on the day picked. */
+    /** POST follow-ups {title, who?, on, task_id?}: a task waiting on someone, to check back on the day picked; made in a task, it is linked to it. */
     public function store(Request $request): RedirectResponse
     {
         $user = $request->user();
@@ -27,12 +27,16 @@ class FollowUpController extends Controller
         $d = $request->validate([
             'title' => ['required', 'string', 'max:255'],
             'who' => ['nullable', 'string', 'max:160'],
+            'task_id' => ['nullable', 'integer'],
             'on' => ['required', 'date_format:Y-m-d', 'after_or_equal:'.$today->toDateString()],
         ], ['on.after_or_equal' => 'Pick today or a day ahead.']);
         $who = trim($d['who'] ?? '') ?: null;
+        $of = isset($d['task_id']) ? $this->own(Task::find($d['task_id']), $user) : null;
         $task = $this->actions->create($user, [
             'title' => trim($d['title']), 'importance' => 3, 'urgency' => 3, 'est_hours' => 0.25,
             'status' => Task::WAITING, 'waiting_for' => $who, 'waiting_since' => $this->ranking->now(), 'follow_up_on' => $d['on'],
+            // Where the task it was made in is.
+            'follow_up_of_id' => $of?->id, 'project_id' => $of?->project_id, 'goal_id' => $of?->goal_id,
         ]);
         if ($who) {
             FollowUps::linkPerson($task, $user, $who);

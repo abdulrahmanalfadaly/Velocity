@@ -95,12 +95,18 @@ export interface FollowUpTask extends BaseTask {
     personId: number | null;
     /** Times it was followed up. */
     nudges: number;
+    /** The task it was made in. */
+    of?: { id: number; title: string } | null;
 }
 
 export type TaskDetail = BaseTask &
     Partial<Omit<RankedTask, keyof BaseTask>> & {
         total: number;
         children: { id: number; title: string; status: Status; dueAt: string | null; rank: number | null; score: number | null }[];
+        /** Follow-ups made in it; the task it was made in when it is one itself; the days ahead a new one suggests. */
+        followUps: { id: number; title: string; status: Status; followUpOn: string | null; who: string | null }[];
+        followUpOf: { id: number; title: string } | null;
+        followUpAfter: number;
         events: { type: string; at: string | null; via?: string | null }[];
         /** Its history in plain words, newest first. */
         activity?: { text: string; at: string | null; via: string | null }[];
@@ -255,6 +261,17 @@ export interface VelocityShared {
         undo: { action: string; id: number; data?: Record<string, unknown> | null } | null;
         /** Where "Open" on the message goes, when it asks you to open something. */
         open?: string | null;
+        /** Finishing a task with open subtasks or follow-ups: what to ask about, and where the answer goes. */
+        finish?: {
+            id: string;
+            url: string;
+            data: Record<string, string | number | number[]> | null;
+            tasks: {
+                id: number;
+                title: string;
+                items: { key: string; kind: 'step' | 'subtask' | 'followUp'; title: string; on: string | null; under: string | null }[];
+            }[];
+        } | null;
         /** After stopping focus on a task: asks whether to update its hours left. */
         focusDone?: { sessionId: number; taskId: number; title: string; seconds: number; estHours: number; hoursLeft: number } | null;
         /** After focus on a habit: what ticking it off today would set. */
